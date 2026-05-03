@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#1a3b4a" />
+<title>APES · The Field Notebook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800;9..144,900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+html, body { margin: 0; padding: 0; }
+body { background-color: #f5efe1; font-family: 'Inter', system-ui, sans-serif; }
+#loading { display: flex; align-items: center; justify-content: center; min-height: 100vh; font-family: 'Fraunces', serif; font-size: 1.5rem; font-style: italic; color: #1a3b4a; }
+</style>
+</head>
+<body>
+<div id="root"><div id="loading">Opening the field notebook…</div></div>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/lucide@0.469.0"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef } = React;
+
+function Icon({ name, size = 16, fill = "none", strokeWidth = 2, ...rest }) {
+  const data = window.lucide && window.lucide.icons && window.lucide.icons[name];
+  if (!data) return null;
+  const children = data[2] || [];
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24"
+         fill={fill} stroke="currentColor" strokeWidth={strokeWidth}
+         strokeLinecap="round" strokeLinejoin="round" {...rest}>
+      {children.map((child, i) => {
+        const [tag, attrs] = child;
+        const reactAttrs = {};
+        for (const k in attrs) {
+          const camel = k.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+          reactAttrs[camel] = attrs[k];
+        }
+        return React.createElement(tag, { key: i, ...reactAttrs });
+      })}
+    </svg>
+  );
+}
+const Leaf = (p) => <Icon name="leaf" {...p} />;
+const FileText = (p) => <Icon name="file-text" {...p} />;
+const HomeIcon = (p) => <Icon name="house" {...p} />;
+const BookOpen = (p) => <Icon name="book-open" {...p} />;
+const Globe = (p) => <Icon name="globe" {...p} />;
+const ChevronLeft = (p) => <Icon name="chevron-left" {...p} />;
+const ChevronRight = (p) => <Icon name="chevron-right" {...p} />;
+const Check = (p) => <Icon name="check" {...p} />;
+const XIcon = (p) => <Icon name="x" {...p} />;
+const RotateCcw = (p) => <Icon name="rotate-ccw" {...p} />;
+const ArrowRight = (p) => <Icon name="arrow-right" {...p} />;
+const Sparkles = (p) => <Icon name="sparkles" {...p} />;
+const Shuffle = (p) => <Icon name="shuffle" {...p} />;
+const Eye = (p) => <Icon name="eye" {...p} />;
+const EyeOff = (p) => <Icon name="eye-off" {...p} />;
+const Zap = (p) => <Icon name="zap" {...p} />;
+const Heart = (p) => <Icon name="heart" {...p} />;
+const Trophy = (p) => <Icon name="trophy" {...p} />;
+const Swords = (p) => <Icon name="swords" {...p} />;
+const PenLine = (p) => <Icon name="pen-line" {...p} />;
+const Target = (p) => <Icon name="target" {...p} />;
+const Crown = (p) => <Icon name="crown" {...p} />;
+const Skull = (p) => <Icon name="skull" {...p} />;
+const Flame = (p) => <Icon name="flame" {...p} />;
+const Mountain = (p) => <Icon name="mountain" {...p} />;
+const Droplets = (p) => <Icon name="droplets" {...p} />;
+
+// ========== CASE STUDIES (15) ==========
+const CASES = [
+  { id:'lovecanal', name:'Love Canal', year:1978, location:'Niagara Falls, NY', units:[8,5],
+    facts:'Hooker Chemical buried 21,000 tons of toxic waste in a canal in the 1940s–50s, then sold the land to the local school board for $1. A school and homes were built on top. By the late 1970s, residents reported high rates of birth defects, miscarriages, and cancer; chemicals seeped into basements.',
+    impact:'President Carter declared a federal emergency. Hundreds of families were evacuated. Public outrage launched the modern environmental justice movement.',
+    lesson:'DIRECTLY led to CERCLA (Superfund, 1980), which holds polluters financially liable for hazardous waste cleanup.' },
+  { id:'bhopal', name:'Bhopal Disaster', year:1984, location:'Bhopal, India', units:[7,5],
+    facts:'A Union Carbide pesticide plant leaked 40 tons of methyl isocyanate (MIC) gas in the middle of the night. Faulty safety systems and poor maintenance contributed.',
+    impact:'Estimated 3,000–15,000 immediate deaths; over half a million injured. Long-term health effects continue. Site is still contaminated.',
+    lesson:'Industrial accidents in countries with weak regulation produce catastrophic outcomes. Drove tightening of US chemical safety laws (Emergency Planning and Community Right-to-Know Act).' },
+  { id:'chernobyl', name:'Chernobyl', year:1986, location:'Pripyat, USSR (Ukraine)', units:[6,7],
+    facts:'A flawed reactor design and operator errors during a safety test caused a steam explosion and meltdown at Reactor 4. Radioactive fallout spread across Europe.',
+    impact:'31 immediate deaths; thousands of cancer cases attributed long-term. Exclusion zone (~2,600 km²) still uninhabitable. ~350,000 people permanently relocated.',
+    lesson:'Worst nuclear accident in history (until Fukushima rivaled it). Reshaped global nuclear regulation and public attitudes toward nuclear power.' },
+  { id:'exxon', name:'Exxon Valdez Oil Spill', year:1989, location:'Prince William Sound, Alaska', units:[8,6],
+    facts:'The supertanker Exxon Valdez ran aground on Bligh Reef, releasing ~11 million gallons of crude oil into pristine Alaskan waters.',
+    impact:'Killed an estimated 250,000 seabirds, 2,800 sea otters, 300 harbor seals, 250 bald eagles, 22 orcas. Coastline contaminated for decades.',
+    lesson:'Drove passage of the Oil Pollution Act of 1990 and the requirement for double-hulled tankers.' },
+  { id:'horizon', name:'Deepwater Horizon', year:2010, location:'Gulf of Mexico', units:[8,6],
+    facts:'BP-leased oil rig exploded, killing 11 workers, and released ~210 million gallons of crude oil over 87 days — the largest marine oil spill in history.',
+    impact:'Devastated Gulf fisheries, beaches, marshes, and wildlife. BP paid over $65 billion in fines, settlements, and cleanup.',
+    lesson:'Demonstrated risks of deep-water drilling and inadequate safety oversight. Triggered tightened offshore drilling regulations.' },
+  { id:'tmi', name:'Three Mile Island', year:1979, location:'Pennsylvania, USA', units:[6,7],
+    facts:'A partial core meltdown at a US nuclear plant, caused by equipment failures and operator error. A small amount of radioactive gas was released.',
+    impact:'No deaths or significant health effects, but psychological and political impact was enormous. Halted new US nuclear construction for decades.',
+    lesson:'Even contained nuclear accidents reshape public policy. Led to major reforms in US nuclear training and regulation.' },
+  { id:'dustbowl', name:'The Dust Bowl', year:1930, location:'US Great Plains', units:[5,4],
+    facts:'Drought combined with industrial-scale plowing of native prairie destroyed soil structure. Massive dust storms ("black blizzards") buried farms and traveled to the East Coast.',
+    impact:'~2.5 million people displaced; $25 billion (today\'s dollars) in damage. Soil productivity took decades to recover.',
+    lesson:'Catalyzed soil conservation policy: Soil Conservation Service (1935), shelterbelts, contour plowing, no-till farming. Classic case of unsustainable land use.' },
+  { id:'aral', name:'Aral Sea Desiccation', year:1960, location:'Soviet Union (Kazakhstan/Uzbekistan)', units:[5,4],
+    facts:'Soviet planners diverted the Amu Darya and Syr Darya rivers to irrigate cotton in the desert. The Aral Sea — once the world\'s 4th largest lake — shrank to ~10% of its original volume.',
+    impact:'Fishing industry collapsed (60,000 jobs lost). Salinity tripled, killing native species. Toxic dust storms from exposed seabed spread pesticide residue across the region.',
+    lesson:'Largest human-caused ecological disaster in history. Demonstrates the cost of unsustainable irrigation and ignoring hydrological limits.' },
+  { id:'cuyahoga', name:'Cuyahoga River Fire', year:1969, location:'Cleveland, Ohio', units:[8,5],
+    facts:'The Cuyahoga River caught fire — for the 13th time. Decades of unregulated industrial dumping had left it choked with oil slicks and debris flammable enough to burn.',
+    impact:'A Time magazine photo galvanized public opinion. The fire became an icon of the environmental movement.',
+    lesson:'Direct catalyst for the Clean Water Act (1972) and the creation of the EPA (1970). Today the Cuyahoga is fishable again.' },
+  { id:'silentspring', name:'DDT and Silent Spring', year:1962, location:'United States', units:[2,8],
+    facts:'Rachel Carson\'s book Silent Spring documented how DDT bioaccumulates and biomagnifies up food chains, thinning eggshells of raptors (bald eagles, peregrine falcons, ospreys) and devastating bird populations.',
+    impact:'DDT banned in the US in 1972. Bald eagle populations recovered from ~400 nesting pairs to >70,000 today.',
+    lesson:'Foundational case study in BIOMAGNIFICATION and public-science writing as catalyst for policy. Founded the modern environmental movement.' },
+  { id:'ozone', name:'Ozone Hole / Montreal Protocol', year:1987, location:'Antarctic stratosphere', units:[7,9],
+    facts:'In 1985, scientists confirmed a "hole" in the ozone layer over Antarctica. CFCs (chlorofluorocarbons) from refrigerants and aerosols were destroying stratospheric ozone, increasing UV radiation reaching Earth.',
+    impact:'The Montreal Protocol (1987) phased out CFCs globally. Universally ratified. Ozone layer is projected to recover by ~2065.',
+    lesson:'GREATEST environmental policy success story. Proves international cooperation can solve global problems quickly when science is clear and substitutes exist.' },
+  { id:'acidrain', name:'Acid Rain', year:1980, location:'Eastern North America, Europe', units:[7,1],
+    facts:'SO₂ and NOₓ from coal-fired power plants reacted with atmospheric water to form sulfuric and nitric acids, falling as acid precipitation. Killed forests and aquatic life in lakes (especially Adirondacks, Appalachians, Scandinavia).',
+    impact:'Acidified thousands of lakes; damaged ~10% of Eastern US forests. Buildings and statues eroded.',
+    lesson:'Solved by 1990 Clean Air Act amendments using a CAP-AND-TRADE system for SO₂. Emissions cut ~80%; ecosystems are recovering.' },
+  { id:'londonsmog', name:'Great Smog of London', year:1952, location:'London, UK', units:[7],
+    facts:'A temperature inversion trapped coal-burning emissions over London for five days. Visibility dropped to inches; the smog seeped indoors.',
+    impact:'~12,000 deaths and 100,000+ respiratory illnesses. Cattle suffocated at livestock auctions.',
+    lesson:'Drove the UK Clean Air Act of 1956. Classic example of THERMAL INVERSION amplifying industrial air pollution.' },
+  { id:'easter', name:'Easter Island Collapse', year:1600, location:'Rapa Nui, South Pacific', units:[3,2],
+    facts:'Polynesian settlers cleared the island\'s palm forests for agriculture, fuel, and to move stone moai statues. By the time Europeans arrived (1722), the island was treeless. Population had crashed.',
+    impact:'Soil erosion, loss of seabirds, collapse of fishing (no canoes without trees), social conflict.',
+    lesson:'Classic case of RESOURCE OVERSHOOT and ecological collapse on a closed system. Cited as a cautionary parable for Earth as a whole.' },
+  { id:'fukushima', name:'Fukushima Daiichi', year:2011, location:'Fukushima, Japan', units:[6,7],
+    facts:'A magnitude-9 earthquake and tsunami knocked out backup generators at the Fukushima nuclear plant. Three reactors melted down; radioactive material leaked into soil and ocean.',
+    impact:'~165,000 people evacuated; 2,000+ deaths from evacuation stress (no direct radiation deaths). Cleanup expected to take 30–40 years.',
+    lesson:'Highlighted siting risks for nuclear plants in earthquake/tsunami zones. Germany and others accelerated nuclear phase-outs; reignited the nuclear-vs-renewables debate.' },
+];
+
+// ========== LAWS & TREATIES (9) ==========
+const LAWS = [
+  { id:'nepa', name:'NEPA', fullName:'National Environmental Policy Act', year:1969, scope:'US',
+    summary:'Requires federal agencies to assess environmental impacts of proposed major actions before deciding to proceed.',
+    keyIdeas:['Created the Environmental Impact Statement (EIS) requirement','Created the Council on Environmental Quality (CEQ)','Forces interagency review of environmental consequences','First major US environmental law of the modern era'],
+    significance:'The "Magna Carta" of US environmental law. Procedural rather than substantive — it requires LOOKING before acting, not particular outcomes.' },
+  { id:'caa', name:'Clean Air Act', fullName:'Clean Air Act (and 1990 Amendments)', year:1970, scope:'US',
+    summary:'Federal regulation of air pollutant emissions, with national ambient air quality standards (NAAQS) set by the EPA.',
+    keyIdeas:['Sets NAAQS for six "criteria pollutants": CO, SO₂, NOₓ, O₃, particulate matter, lead','1990 Amendments added cap-and-trade for SO₂ (acid rain) and tighter rules for toxic air pollutants','Regulates mobile sources (vehicles) and stationary sources (factories, power plants)','States submit State Implementation Plans (SIPs) to meet standards'],
+    significance:'Most successful US environmental law by metric tons of pollution avoided. Air quality is dramatically better than 1970, even with population and GDP growth.' },
+  { id:'cwa', name:'Clean Water Act', fullName:'Clean Water Act', year:1972, scope:'US',
+    summary:'Regulates discharge of pollutants into US waters and sets quality standards for surface waters.',
+    keyIdeas:['Made it illegal to discharge pollutants from a point source into navigable waters without a permit (NPDES)','Funded sewage treatment plant construction','Goal: "fishable and swimmable" waters','Does not directly regulate groundwater or most nonpoint-source pollution (its biggest gap)'],
+    significance:'Dramatically reduced point-source water pollution. Cuyahoga River, once flammable, now supports fish.' },
+  { id:'esa', name:'Endangered Species Act', fullName:'Endangered Species Act', year:1973, scope:'US',
+    summary:'Protects species at risk of extinction by prohibiting "take" and requiring habitat protection (critical habitat).',
+    keyIdeas:['Listed species are designated "threatened" or "endangered"','Federal agencies must consult with Fish & Wildlife Service before actions affecting listed species','Has prevented the extinction of 99% of listed species','Successes: bald eagle, gray wolf, peregrine falcon, alligator'],
+    significance:'Strongest biodiversity law in the world. Often controversial when economic interests conflict with species protection.' },
+  { id:'cercla', name:'CERCLA / Superfund', fullName:'Comprehensive Environmental Response, Compensation, and Liability Act', year:1980, scope:'US',
+    summary:'Authorizes federal cleanup of hazardous waste sites and holds polluters financially liable.',
+    keyIdeas:['Created the National Priorities List (NPL) of contaminated sites','"Polluter pays" principle','Originally funded by a tax on chemical/petroleum industries (the "Superfund")','Direct response to Love Canal'],
+    significance:'Establishes that polluters — not taxpayers — should pay for cleanup of their contamination.' },
+  { id:'rcra', name:'RCRA', fullName:'Resource Conservation and Recovery Act', year:1976, scope:'US',
+    summary:'Regulates hazardous waste from "cradle to grave" — generation, transport, treatment, storage, and disposal.',
+    keyIdeas:['Tracks hazardous waste throughout its lifecycle (manifest system)','Sets standards for landfills, including municipal solid waste','Promotes resource recovery and recycling','Distinct from CERCLA: RCRA prevents future contamination; CERCLA cleans up past contamination'],
+    significance:'Frames waste as a manageable lifecycle, not just an endpoint problem.' },
+  { id:'montreal', name:'Montreal Protocol', fullName:'Montreal Protocol on Substances that Deplete the Ozone Layer', year:1987, scope:'International',
+    summary:'International treaty phasing out the production of ozone-depleting substances (CFCs, halons).',
+    keyIdeas:['Universally ratified — every UN member state','Strengthened by amendments (London, Copenhagen, Kigali)','Kigali Amendment (2016) phases down HFCs to combat climate change','Ozone layer projected to recover by ~2065'],
+    significance:'GREATEST environmental treaty success. Proves rapid, binding international action is possible.' },
+  { id:'paris', name:'Paris Agreement', fullName:'Paris Agreement (under UNFCCC)', year:2015, scope:'International',
+    summary:'International accord on climate change: countries submit Nationally Determined Contributions (NDCs) to limit warming.',
+    keyIdeas:['Goal: limit warming to "well below 2°C," ideally 1.5°C above pre-industrial','Each country sets its own NDC; commitments are non-binding','Replaced the Kyoto Protocol (1997), which only required reductions from developed nations','Includes climate finance pledges to developing countries'],
+    significance:'First truly global climate agreement; weakness is its non-binding nature. Compare to Montreal\'s success: science was clearer and substitutes existed.' },
+  { id:'cites', name:'CITES', fullName:'Convention on International Trade in Endangered Species', year:1973, scope:'International',
+    summary:'Regulates international trade in threatened plant and animal species.',
+    keyIdeas:['Three appendices reflecting protection levels (I = no commercial trade)','Covers ~38,000 species','Banned international ivory trade (1989) — central to elephant protection','Enforcement varies dramatically by country'],
+    significance:'Cornerstone of international wildlife law. A "species" version of what Montreal did for chemicals.' },
+];
+
+// ========== KEY CONCEPTS (~50 across 9 units) ==========
+const CONCEPTS = [
+  { unit:1, term:'Trophic Levels', def:'Position in a food chain: producer → primary consumer → secondary consumer → tertiary consumer → decomposer.' },
+  { unit:1, term:'10% Rule', def:'Only ~10% of energy at one trophic level transfers to the next. Why food chains are short and predators are rare.' },
+  { unit:1, term:'GPP vs. NPP', def:'Gross Primary Productivity = total energy fixed by producers. NPP = GPP minus respiration. NPP is what\'s available to consumers.' },
+  { unit:1, term:'Carbon Cycle', def:'C moves between atmosphere (CO₂), biosphere, oceans, and lithosphere via photosynthesis, respiration, decomposition, combustion, and ocean exchange.' },
+  { unit:1, term:'Nitrogen Cycle', def:'N₂ → ammonia (N-fixation by bacteria) → nitrites/nitrates (nitrification) → organic N (assimilation) → back to N₂ (denitrification).' },
+  { unit:1, term:'Phosphorus Cycle', def:'No atmospheric phase. Slow cycle: rocks weather → soil → plants → animals → soil/water. Limiting nutrient in many ecosystems.' },
+  { unit:1, term:'Ecosystem Services', def:'Benefits humans get from ecosystems: provisioning (food, water), regulating (climate, flood), cultural, supporting (pollination, soil formation).' },
+  { unit:2, term:'Species Richness', def:'The number of different species in a community.' },
+  { unit:2, term:'Species Evenness', def:'How equal the abundance is across species. High evenness = no species dominates.' },
+  { unit:2, term:'Keystone Species', def:'A species whose impact on its ecosystem is disproportionately large relative to its abundance. Sea otters, beavers, wolves.' },
+  { unit:2, term:'Ecological Tolerance', def:'The range of conditions an organism can survive in. Wide tolerance = generalist; narrow = specialist.' },
+  { unit:2, term:'Island Biogeography', def:'Larger islands and islands closer to mainland support more species (more colonization, less extinction).' },
+  { unit:2, term:'Resilience', def:'Ability of an ecosystem to recover from disturbance. Higher biodiversity generally = higher resilience.' },
+  { unit:2, term:'Ecological Succession', def:'Primary = on bare rock (no soil). Secondary = after disturbance (soil remains). Both move toward a climax community.' },
+  { unit:3, term:'Carrying Capacity (K)', def:'Maximum population size an environment can sustainably support.' },
+  { unit:3, term:'r-strategists vs. K-strategists', def:'r: many small offspring, little parental care, boom/bust populations (insects, weeds). K: few large offspring, much care, populations near K (humans, elephants).' },
+  { unit:3, term:'Logistic vs. Exponential Growth', def:'Exponential: J-curve, unlimited growth (rare). Logistic: S-curve, growth slows as N approaches K.' },
+  { unit:3, term:'Demographic Transition', def:'Stages: 1) high birth + death rate, 2) death rate falls (industrialization), 3) birth rate falls, 4) low birth + death rate, slow growth.' },
+  { unit:3, term:'Total Fertility Rate (TFR)', def:'Average # of children per woman over her lifetime. Replacement-level TFR ≈ 2.1.' },
+  { unit:3, term:'Doubling Time (Rule of 70)', def:'Years to double population ≈ 70 / annual % growth rate. 1% growth = 70 years; 2% = 35 years.' },
+  { unit:3, term:'Age Structure Diagram', def:'Population pyramid showing age/sex distribution. Wide base = rapid growth; column-shaped = stable; inverted = shrinking.' },
+  { unit:4, term:'Plate Tectonics', def:'Movement of crustal plates: convergent (collision/subduction), divergent (spreading), transform (sliding). Drives earthquakes, volcanoes, mountain building.' },
+  { unit:4, term:'Soil Horizons', def:'O (organic), A (topsoil, humus-rich), B (subsoil, leached minerals), C (parent material), R (bedrock).' },
+  { unit:4, term:'Watershed', def:'Land area that drains into a common body of water. Activities anywhere in a watershed can affect water quality downstream.' },
+  { unit:4, term:'El Niño / La Niña', def:'El Niño: Pacific trade winds weaken, warm water flows east, disrupts global weather. La Niña: opposite. Both linked to droughts, floods, fish populations.' },
+  { unit:4, term:'Atmospheric Layers', def:'Troposphere (weather, GHG effect) → Stratosphere (ozone layer) → Mesosphere → Thermosphere.' },
+  { unit:5, term:'Tragedy of the Commons', def:'Shared resources tend to be overexploited because individuals benefit personally while spreading costs across all users. Hardin (1968).' },
+  { unit:5, term:'Sustainable Yield', def:'The maximum harvest that does not deplete the resource (e.g., fishing only what can be replaced by reproduction).' },
+  { unit:5, term:'Clearcutting', def:'Removing all trees in an area. Cheap and efficient but destroys habitat, accelerates erosion, and degrades watersheds.' },
+  { unit:5, term:'Integrated Pest Management (IPM)', def:'Combines biological, cultural, mechanical, and chemical controls to minimize pesticide use while controlling pests.' },
+  { unit:5, term:'CAFOs', def:'Concentrated Animal Feeding Operations. High productivity but produce concentrated waste, antibiotic-resistant bacteria, and methane.' },
+  { unit:5, term:'Aquaculture', def:'Farming of fish/shellfish. Reduces wild-fishing pressure but can pollute coastal waters and spread disease to wild stocks.' },
+  { unit:6, term:'Fossil Fuels', def:'Coal, oil, natural gas. Formed from ancient biomass over millions of years. Non-renewable on human timescales.' },
+  { unit:6, term:'Nuclear Fission', def:'Splitting heavy nuclei (U-235, Pu-239). Produces no CO₂ but generates radioactive waste with thousands-of-years half-lives.' },
+  { unit:6, term:'EROI', def:'Energy Return on Investment. Energy obtained ÷ energy invested. Wind ~20:1, conventional oil ~10:1, tar sands ~3:1, corn ethanol ~1.3:1.' },
+  { unit:6, term:'Capacity Factor', def:'Actual output ÷ maximum possible output. Nuclear ~92%, natural gas ~55%, wind ~35%, solar ~25%.' },
+  { unit:6, term:'Passive Solar', def:'Building design (south-facing windows, thermal mass) that uses sunlight without active equipment. Cheap and durable.' },
+  { unit:7, term:'Criteria Pollutants', def:'Six EPA-regulated pollutants: CO, SO₂, NOₓ, O₃ (ground-level), particulate matter (PM2.5/PM10), lead.' },
+  { unit:7, term:'Photochemical Smog', def:'Brown smog formed when NOₓ + VOCs + sunlight produce ground-level ozone. Worst on hot, sunny, stagnant days. (LA smog.)' },
+  { unit:7, term:'Industrial (Gray) Smog', def:'SO₂ + soot + fog. Linked to coal-burning cities. (London 1952, modern Beijing.)' },
+  { unit:7, term:'Thermal Inversion', def:'Warm air layer traps cooler polluted air below. Major amplifier of urban air pollution events.' },
+  { unit:7, term:'Indoor Air Quality', def:'Often worse than outdoor. Major pollutants: radon (geological), VOCs (paints/glues), asbestos (insulation), CO (combustion), mold.' },
+  { unit:8, term:'BOD (Biological Oxygen Demand)', def:'Oxygen consumed by microbes breaking down organic waste. High BOD = oxygen-depleted water = dead aquatic life.' },
+  { unit:8, term:'Eutrophication', def:'Nutrient enrichment (N, P from runoff) → algal bloom → bloom dies → bacteria decompose → oxygen depletion (hypoxia) → fish kill.' },
+  { unit:8, term:'Dead Zones', def:'Hypoxic ocean regions, often where rivers carrying agricultural runoff meet the sea. Gulf of Mexico dead zone: thousands of square miles.' },
+  { unit:8, term:'Point vs. Nonpoint Source', def:'Point: from a specific outlet (factory pipe) — easier to regulate. Nonpoint: diffuse (urban runoff, agricultural fields) — harder.' },
+  { unit:8, term:'Bioaccumulation vs. Biomagnification', def:'Bioaccumulation: pollutant builds up in one organism over time. Biomagnification: concentration multiplies up the food chain (DDT, mercury).' },
+  { unit:8, term:'POPs', def:'Persistent Organic Pollutants. Don\'t degrade easily; bioaccumulate. PCBs, DDT, dioxins. Stockholm Convention regulates them globally.' },
+  { unit:8, term:'Sewage Treatment', def:'Primary: settling tanks remove solids. Secondary: bacteria break down organic matter. Tertiary: chemical treatment for nutrients/pathogens.' },
+  { unit:9, term:'Greenhouse Effect', def:'GHGs (CO₂, CH₄, N₂O, water vapor, CFCs) absorb infrared and re-radiate it, warming the surface. Natural and necessary — but enhanced by human emissions.' },
+  { unit:9, term:'Ocean Acidification', def:'Oceans absorb ~30% of human CO₂; CO₂ + H₂O → carbonic acid, lowering pH. Threatens shells/coral (less carbonate available).' },
+  { unit:9, term:'Climate Feedback', def:'Positive (amplifying): ice melt → less albedo → more warming. Negative (dampening): more clouds may reflect more sunlight.' },
+  { unit:9, term:'Invasive Species', def:'Non-native species that spread aggressively, harming native ecosystems. Kudzu, zebra mussels, Burmese pythons, cane toads.' },
+  { unit:9, term:'Ecological Footprint', def:'Land + water area needed to produce a person\'s consumption and absorb their waste. US footprint ~5x global average.' },
+  { unit:9, term:'IPCC', def:'Intergovernmental Panel on Climate Change. UN body that synthesizes climate science. Does not do original research; assesses published literature.' },
+];
+
+const UNIT_NAMES = {
+  1:'Living World: Ecosystems', 2:'Living World: Biodiversity', 3:'Populations', 4:'Earth Systems & Resources',
+  5:'Land & Water Use', 6:'Energy Resources', 7:'Atmospheric Pollution', 8:'Aquatic & Terrestrial Pollution', 9:'Global Change'
+};
+
+// ========== HARD MULTIPLE CHOICE QUESTIONS (18) ==========
+const HARD_QUESTIONS = [
+  { q:'A lake near farmland develops a thick algal bloom in summer. The bloom dies off, and within two weeks, large numbers of fish die. The MOST LIKELY cause of fish death is:',
+    options:['Toxic chemicals released by the algae directly','Oxygen depletion as bacteria decompose the dead algae','Increased water temperature from sunlight on the bloom','Reduced sunlight penetration killing aquatic plants'],
+    correct:1, explain:'Classic eutrophication: nutrient runoff → algal bloom → bloom dies → bacterial decomposition consumes dissolved oxygen → fish suffocate. The bloom itself isn\'t typically what kills the fish.' },
+  { q:'A country has an annual population growth rate of 2.0%. Approximately how many years will it take the population to double?',
+    options:['14 years','35 years','70 years','140 years'],
+    correct:1, explain:'Rule of 70: doubling time ≈ 70 / growth rate %. 70 / 2 = 35 years.' },
+  { q:'Which of the following is the BEST example of a keystone species?',
+    options:['A grass species that dominates 90% of a prairie\'s biomass','A small population of sea otters that controls sea urchins, allowing kelp forests to thrive','A common songbird with a wide geographic range','An invasive vine that outcompetes native plants'],
+    correct:1, explain:'Keystone species have OUTSIZED impact relative to their abundance. Sea otters are few but their predation on urchins maintains entire kelp forest ecosystems. The dominant grass is just abundant; the invasive is harmful but not "keystone."' },
+  { q:'A coal-fired power plant releases SO₂ into the atmosphere. The SO₂ reacts with water to form sulfuric acid, which falls as rain. This rain damages forests downwind. The MOST EFFECTIVE long-term solution at the plant is:',
+    options:['Planting trees in damaged forests to absorb the acid','Installing scrubbers to remove SO₂ before it leaves the smokestack','Building a taller smokestack to disperse pollution further','Switching from coal to natural gas with no other changes'],
+    correct:1, explain:'Scrubbers REMOVE the pollutant at the source. Taller stacks just spread it farther (they were tried and made acid rain worse downwind). Planting trees treats symptoms. Switching fuels helps but scrubbers directly address the SO₂ problem.' },
+  { q:'In a food chain: grass → grasshopper → frog → snake → hawk, if grasses receive 10,000 kJ of solar energy that they convert to biomass, approximately how much energy reaches the hawk?',
+    options:['1,000 kJ','100 kJ','10 kJ','1 kJ'],
+    correct:2, explain:'10% rule: 10,000 → 1,000 (grasshopper) → 100 (frog) → 10 (snake) → 1 kJ (hawk). Each transfer loses ~90% of energy.' },
+  { q:'A forest is clear-cut for timber. Decades later, succession on this site would be classified as:',
+    options:['Primary succession, because all trees were removed','Secondary succession, because soil and seed bank remain','Climax community, because regrowth begins immediately','No succession, because the disturbance was anthropogenic'],
+    correct:1, explain:'Primary = bare rock with no soil (after a glacier or volcanic flow). Clear-cut land retains soil and seeds — that\'s secondary succession.' },
+  { q:'Which of the following best describes the difference between bioaccumulation and biomagnification?',
+    options:['They are synonyms','Bioaccumulation occurs within an organism over time; biomagnification increases up the food chain','Bioaccumulation only happens in plants; biomagnification only in animals','Biomagnification only refers to heavy metals'],
+    correct:1, explain:'Bioaccumulation = buildup in ONE organism over time. Biomagnification = compounding INCREASE up the food chain across trophic levels. DDT and mercury show both.' },
+  { q:'A county is considering an Environmental Impact Statement (EIS) for a new highway. EIS requirements are mandated by:',
+    options:['The Clean Water Act','The Endangered Species Act','The National Environmental Policy Act (NEPA)','CERCLA / Superfund'],
+    correct:2, explain:'NEPA (1969) created the EIS requirement for federal actions with significant environmental impact. CWA, ESA, and CERCLA target specific pollutants/species/cleanup.' },
+  { q:'Which energy source has the HIGHEST capacity factor?',
+    options:['Wind','Solar photovoltaic','Nuclear','Natural gas'],
+    correct:2, explain:'Capacity factor = actual output / max possible. Nuclear ≈ 92% (runs continuously). Wind ~35%, solar ~25% (intermittent). Natural gas ~55% (used as load-following).' },
+  { q:'A community installs a septic tank. After 10 years, residents notice nitrates in nearby well water exceeding safe limits. The MOST LIKELY explanation is:',
+    options:['Acid rain dissolved nitrates from the soil','Nitrate-rich septic effluent leached through soil into groundwater','Crop fertilizers from nearby farms (irrelevant to septic)','Atmospheric nitrogen deposition'],
+    correct:1, explain:'Septic systems release nitrogen-rich effluent. Over time, nitrates leach down through permeable soil into groundwater — a major rural drinking water issue.' },
+  { q:'The ozone hole over Antarctica is caused PRIMARILY by:',
+    options:['Increased CO₂ from fossil fuels','Chlorofluorocarbons (CFCs) reacting with stratospheric ozone in cold polar conditions','Volcanic SO₂ emissions','Cosmic radiation increasing during solar maxima'],
+    correct:1, explain:'CFCs release Cl atoms in the stratosphere that catalyze ozone destruction — especially in the cold polar vortex over Antarctica. The Montreal Protocol (1987) addressed this directly. CO₂ causes climate change, not ozone depletion.' },
+  { q:'A lab measures dissolved oxygen at 9 mg/L upstream of a sewage treatment plant outflow and 2 mg/L immediately downstream. The BEST explanation is:',
+    options:['Sewage release directly removed oxygen from the water','Microbes consumed oxygen as they decomposed organic matter from the sewage (high BOD)','Sewage increased water temperature, reducing oxygen solubility','Sewage decreased turbulence, slowing oxygen uptake'],
+    correct:1, explain:'High BOD (Biological Oxygen Demand): microbes consume DO as they break down organic waste. This is THE classic indicator of organic pollution.' },
+  { q:'A country in Stage 4 of the demographic transition would MOST LIKELY have:',
+    options:['High birth rate, high death rate, slow growth','Falling death rate, high birth rate, rapid growth','Low birth rate, low death rate, slow or no growth','Rising birth rate, falling death rate, exponential growth'],
+    correct:2, explain:'Stage 4: industrialized country with low birth and death rates → near-zero growth (sometimes shrinking). Examples: Japan, much of Europe.' },
+  { q:'An invasive species in a new ecosystem is most likely to thrive when:',
+    options:['Native predators have evolved to consume it','It is closely related to native species','It has no natural predators or competitors there','Climate matches its native range exactly'],
+    correct:2, explain:'Invasive species thrive in absence of co-evolved predators/diseases/competitors. Climate match helps establishment, but lack of natural controls drives explosive growth.' },
+  { q:'A region experiences a temperature inversion. The expected effect on local air pollution is:',
+    options:['Pollution disperses upward and away','Cool surface air rises, dispersing pollution','Warm air aloft traps cooler polluted air near the ground, making pollution worse','Pollution is converted to ozone by UV radiation'],
+    correct:2, explain:'Inversions trap cool polluted air under a warm "lid." Caused 1952 London smog and worsens many modern urban pollution events.' },
+  { q:'Compared to fission, nuclear fusion would offer which advantage?',
+    options:['It produces no greenhouse gases (fission already produces none)','It produces less long-lived radioactive waste','It uses less land','It is already commercially deployed at scale'],
+    correct:1, explain:'Both produce no GHG. Fusion would produce mostly short-lived radioactive waste (vs. fission\'s 10,000+ year actinide waste). But fusion is NOT commercially viable yet — that\'s the catch.' },
+  { q:'Which of the following BEST exemplifies the "tragedy of the commons"?',
+    options:['A homeowner overwatering their lawn','A factory polluting a river it owns','Multiple fishing fleets overharvesting an open-ocean tuna stock','A national park requiring entry fees'],
+    correct:2, explain:'Tragedy of the commons requires a SHARED resource where individual gain incentivizes overuse and costs are spread. Open-ocean tuna is the textbook example: no one owns it; everyone takes more.' },
+  { q:'A country wants to compare its environmental sustainability against another country. The BEST single metric to use is:',
+    options:['Total population','GDP per capita','Ecological footprint per capita','Annual fossil fuel imports'],
+    correct:2, explain:'Ecological footprint per capita captures total resource use AND waste generation per person. GDP and population alone don\'t show whether a country lives within its means.' },
+];
+
+// ========== CASE MATCH (12 — match scenario to a case study) ==========
+const COMPARISONS = [
+  { scenario:'A pesticide widely used in agriculture is found to bioaccumulate in fish-eating birds, thinning their eggshells. Bird populations crash regionally before scientists publish a popular book exposing the risks.',
+    options:['lovecanal','silentspring','exxon','easter'], correct:'silentspring',
+    explain:'DDT and Silent Spring is the historical analogue: pesticide → biomagnification → raptor decline → public-science writing → policy change.' },
+  { scenario:'A coastal nuclear plant in an earthquake-prone region loses backup power after a major natural disaster. Multiple reactors melt down; surrounding regions are evacuated.',
+    options:['chernobyl','tmi','fukushima','horizon'], correct:'fukushima',
+    explain:'Fukushima (2011): earthquake + tsunami → loss of backup → meltdowns → evacuation. Chernobyl was operator/design error, not a natural disaster.' },
+  { scenario:'A massive freshwater lake on a desert plateau shrinks dramatically over decades after rivers feeding it are diverted to irrigate cotton. Local fishing collapses; salt-laden dust blows from the exposed lakebed.',
+    options:['aral','dustbowl','exxon','lovecanal'], correct:'aral',
+    explain:'Aral Sea desiccation: classic case of unsustainable irrigation → ecological collapse → toxic dust storms.' },
+  { scenario:'After decades of unregulated dumping, a major urban river catches fire from oil and debris on its surface. National media coverage galvanizes environmental legislation.',
+    options:['cuyahoga','horizon','exxon','lovecanal'], correct:'cuyahoga',
+    explain:'Cuyahoga River fire (1969): the iconic event that drove the Clean Water Act and EPA creation.' },
+  { scenario:'Years of intensive plowing combined with a regional drought produce massive dust storms that bury farms and force mass migration.',
+    options:['dustbowl','aral','easter','silentspring'], correct:'dustbowl',
+    explain:'1930s Dust Bowl: industrial-scale plowing + drought = soil collapse. Drove modern soil conservation policy.' },
+  { scenario:'A neighborhood is built on top of a former toxic chemical waste site. Years later, residents experience high rates of birth defects and cancers as chemicals seep into homes.',
+    options:['lovecanal','bhopal','chernobyl','tmi'], correct:'lovecanal',
+    explain:'Love Canal (1978): the case that produced CERCLA/Superfund.' },
+  { scenario:'A pesticide manufacturing plant in a developing country leaks tons of toxic gas at night. Thousands die and hundreds of thousands are injured because safety systems were not maintained.',
+    options:['bhopal','chernobyl','fukushima','horizon'], correct:'bhopal',
+    explain:'Bhopal (1984): industrial disaster in a country with weak regulation → catastrophic loss of life.' },
+  { scenario:'A supertanker runs aground in a remote, ecologically sensitive area, spilling crude oil that devastates seabirds, marine mammals, and coastal ecosystems for decades.',
+    options:['exxon','horizon','aral','silentspring'], correct:'exxon',
+    explain:'Exxon Valdez (1989): Alaskan coast, supertanker grounding. Drove the Oil Pollution Act of 1990.' },
+  { scenario:'An offshore oil rig explodes, releasing crude oil into a major gulf for nearly three months — the largest marine spill in history.',
+    options:['exxon','horizon','fukushima','cuyahoga'], correct:'horizon',
+    explain:'Deepwater Horizon (2010): rig explosion → 87-day gushing well → record marine spill.' },
+  { scenario:'Scientists discover a thinning region in the upper atmosphere over a polar region, caused by a class of synthetic chemicals used in refrigerants and aerosols. Within two years, a binding international treaty phases them out.',
+    options:['ozone','paris','acidrain','silentspring'], correct:'ozone',
+    explain:'Ozone hole + Montreal Protocol — the model success story for international environmental cooperation.' },
+  { scenario:'A weeklong period of unusually still air over a major industrial city allows coal-burning emissions to accumulate, causing thousands of deaths from respiratory illness.',
+    options:['londonsmog','bhopal','acidrain','aral'], correct:'londonsmog',
+    explain:'Great Smog of London (1952): thermal inversion + coal burning. Drove the UK Clean Air Act of 1956.' },
+  { scenario:'A self-contained island civilization deforests itself over centuries to clear land and provide construction materials. By the time outsiders arrive, the population has crashed and the trees are gone.',
+    options:['easter','aral','dustbowl','silentspring'], correct:'easter',
+    explain:'Easter Island: paradigmatic case of resource overshoot in a closed system.' },
+];
+
+// ========== FIELD APPLICATION (10) ==========
+const APPLICATIONS = [
+  { scenario:'A farmer applies 200 kg of nitrogen fertilizer per hectare to her cornfield. Studies show that ~30% of applied N runs off into nearby waterways.',
+    q:'The MOST LIKELY downstream consequence of this practice is:',
+    options:['Increased species richness in the receiving stream','Eutrophication, algal blooms, and possible hypoxic dead zones','Acidification of the receiving water','Increased dissolved oxygen due to algal photosynthesis'],
+    correct:1, explain:'Nitrogen runoff drives eutrophication. Even though algae produce O₂ during the day, the overall outcome — bloom → die-off → bacterial decomposition — depletes oxygen.' },
+  { scenario:'A city of 1 million people generates 4 lb of municipal solid waste per person per day. The city wants to reduce landfill disposal by 50%.',
+    q:'Which combination of strategies would MOST EFFECTIVELY achieve this goal?',
+    options:['Building taller landfills','Source reduction, recycling, composting, and waste-to-energy','Exporting waste to another country','Banning all manufactured packaging'],
+    correct:1, explain:'Integrated waste management uses multiple strategies in tandem. Source reduction prevents waste; recycling/composting diverts it; waste-to-energy handles the residual.' },
+  { scenario:'A community draws drinking water from a shallow well. Recent tests show nitrate levels of 12 mg/L (EPA limit is 10 mg/L). The well is downhill from a row-crop farm and a feedlot.',
+    q:'The MOST LIKELY source of contamination and best initial response is:',
+    options:['Acid rain — switch to bottled water','Agricultural runoff and animal waste — investigate sources, install filtration or relocate well intake','Atmospheric deposition — there\'s nothing to be done','Industrial pollution — file a CERCLA claim'],
+    correct:1, explain:'Nitrates downhill from cropland + feedlot strongly suggest agricultural nonpoint pollution. Investigation, filtration (reverse osmosis or ion exchange), or moving the intake are appropriate responses.' },
+  { scenario:'A power utility considers two new generating sources: a 100 MW wind farm (capacity factor 35%) and a 100 MW natural gas plant (capacity factor 55%).',
+    q:'Over a year, the natural gas plant will produce:',
+    options:['About the same energy as the wind farm','About 1.5x as much energy as the wind farm','Less energy than the wind farm','Exactly twice as much energy'],
+    correct:1, explain:'Annual energy = capacity × capacity factor × hours. Both have same capacity (100 MW). Ratio: 55% / 35% ≈ 1.57. Natural gas produces ~1.5x as much energy/year despite same nameplate capacity.' },
+  { scenario:'A region\'s population is 5 million with an annual growth rate of 1.4%. It currently has water resources sufficient for 8 million.',
+    q:'Approximately when will the region exceed its water carrying capacity, assuming constant growth?',
+    options:['Within 10 years','Within ~35 years','Within ~70 years','Never, with current growth'],
+    correct:1, explain:'Doubling time = 70 / 1.4 = 50 years. To reach 8M from 5M is less than a doubling — growth ratio = 8/5 = 1.6, so ln(1.6)/0.014 ≈ 33 years. Within ~35 years is correct.' },
+  { scenario:'A national park has small mammal populations crashing. The park has banned hunting for decades, but recently lost its top predator (gray wolf) due to disease. Deer populations have exploded.',
+    q:'The MOST LIKELY explanation for small mammal decline is:',
+    options:['Direct predation by deer','Habitat destruction by overbrowsing deer eliminating ground cover','Disease transmitted by wolves before they died','Climate change reducing forest cover'],
+    correct:1, explain:'Trophic cascade: losing the apex predator → herbivore explosion → vegetation collapse → small mammals lose habitat. Yellowstone wolf reintroduction documented this in reverse.' },
+  { scenario:'A coal plant emits 2 tons of SO₂ per day. Scrubbers can remove 95% of SO₂ at a cost of $500/ton removed.',
+    q:'How much SO₂ would be released annually after installing scrubbers, and what is the annual cost?',
+    options:['~36.5 tons released; ~$346,750','~365 tons released; ~$3,467,500','~3.65 tons released; ~$34,675','~73 tons released; ~$346,750'],
+    correct:0, explain:'Daily emissions after 95% removal: 2 × 0.05 = 0.1 tons/day → 36.5 tons/year. Removed: 2 × 0.95 × 365 = 693.5 tons/year × $500 = $346,750/year.' },
+  { scenario:'A coastal community sees a 20% decline in fish catch over a decade despite no change in fishing effort. Sea surface temperatures have risen 0.8°C and pH has dropped 0.05 units in the same period.',
+    q:'Which combination of factors is the MOST LIKELY contributor?',
+    options:['Population growth in fish species','Warming + ocean acidification stressing fish reproduction and shellfish prey','Increased fishing efficiency','Reduced commercial fishing demand'],
+    correct:1, explain:'Warmer water lowers oxygen and shifts species ranges. Acidification harms shell-forming organisms (a major prey base). Together they reduce fishery productivity.' },
+  { scenario:'An LED bulb uses 10W to produce the same light as a 60W incandescent bulb. A household replaces 20 bulbs, each running 4 hours/day.',
+    q:'Approximately how much energy does the household save per year?',
+    options:['~150 kWh','~1,460 kWh','~14,600 kWh','~3,000 kWh'],
+    correct:1, explain:'Savings per bulb: (60−10) W × 4 hrs × 365 days = 73,000 Wh = 73 kWh. × 20 bulbs = 1,460 kWh/year.' },
+  { scenario:'A waste landfill begins accepting organic food waste. Within months, methane emissions from the site rise sharply.',
+    q:'The MOST LIKELY reason and response is:',
+    options:['Aerobic decomposition of food — install ventilation','Anaerobic decomposition of food producing CH₄ — install methane capture system to flare or use as energy','Spontaneous combustion — reduce waste intake','Plastic decomposition — separate plastic stream'],
+    correct:1, explain:'Buried organic waste decomposes anaerobically, producing methane. Modern landfills capture and either flare it or convert it to electricity (landfill gas to energy).' },
+];
+
+// ========== FRQ PROMPTS (3 — matches APES exam: Design, Analyze, Calculate) ==========
+const FRQ_PROMPTS = [
+  { title:'Q1 · Design an Investigation',
+    prompt:'A team of student researchers wants to determine whether elevated nitrogen levels in pond water cause increased algal growth. They have access to: 6 identical aquaria, pond water, fertilizer with known N content, distilled water, light source, microscopes, and standard chemistry lab equipment.',
+    instructions:'Design an experiment to test their hypothesis. Your response should include: (a) a testable hypothesis, (b) clearly identified independent and dependent variables, (c) a control group, (d) at least three constants, (e) a description of how data will be collected and analyzed, and (f) one realistic source of error and how to address it.',
+    rubric:[
+      { id:'hypothesis', label:'Clear, testable hypothesis stating relationship between N and algal growth (1 pt)' },
+      { id:'variables', label:'Independent variable (N concentration) and dependent variable (algal growth) explicitly identified (1 pt)' },
+      { id:'control', label:'Appropriate control group described (e.g., aquaria with no added N) (1 pt)' },
+      { id:'constants', label:'At least 3 constants identified (light, temperature, water source, container size, etc.) (1 pt)' },
+      { id:'data', label:'Specific, quantitative data collection method (algal count via microscope, chlorophyll concentration, turbidity) (1 pt)' },
+      { id:'error', label:'Realistic source of error with reasonable mitigation (1 pt)' },
+    ] },
+  { title:'Q2 · Analyze & Propose a Solution',
+    prompt:'A region downstream of an industrial corridor reports increasing fish kills, declining biodiversity, and rising rates of methemoglobinemia ("blue baby syndrome") in infants. Water testing shows elevated nitrates, low dissolved oxygen, and warmer-than-historical water temperatures.',
+    instructions:'Write a response that: (a) identifies the most likely sources of each pollutant, (b) explains the ecological mechanism connecting the pollutants to the observed effects, (c) proposes one regulatory and one technological solution, and (d) describes one potential drawback or limitation of your proposed solutions.',
+    rubric:[
+      { id:'sources', label:'Sources identified for nitrate (agricultural/sewage), heat (thermal pollution from industrial cooling), oxygen depletion (eutrophication, BOD) (1 pt)' },
+      { id:'mechanism', label:'Mechanism: nitrates → eutrophication → algal bloom → bacterial decomp → hypoxia → fish kills; nitrate in drinking water → methemoglobinemia (1 pt)' },
+      { id:'regulatory', label:'Specific regulatory solution: NPDES permit limits, fertilizer application restrictions, riparian buffer zones, etc. (1 pt)' },
+      { id:'tech', label:'Specific technological solution: tertiary treatment for nitrate removal, cooling towers for thermal pollution, constructed wetlands (1 pt)' },
+      { id:'drawback', label:'Realistic drawback addressed (cost, enforcement, lifestyle/economic burden) (1 pt)' },
+      { id:'integration', label:'Response integrates ecological + human health + policy reasoning coherently (1 pt)' },
+    ] },
+  { title:'Q3 · Analyze with Calculations',
+    prompt:'A small island nation has a current population of 2.0 million. Its population growth rate is 1.75% per year. The country generates 4,500 kg of municipal solid waste per person per year, of which 60% is currently landfilled. Available landfill capacity is 2.5 × 10¹⁰ kg.',
+    instructions:'Calculate and show your work for: (a) population doubling time using the rule of 70, (b) projected population in 25 years (assume constant growth rate), (c) total mass of waste landfilled annually at current population, (d) approximate years of landfill capacity remaining at current population (ignoring growth). Then propose two specific waste-reduction strategies and estimate how each would extend the landfill\'s lifespan.',
+    rubric:[
+      { id:'doubling', label:'Doubling time: 70/1.75 = 40 years (1 pt)' },
+      { id:'projection', label:'25-year projection: 2.0 × (1.0175)^25 ≈ 3.09 million OR using doubling time interpolation (1 pt)' },
+      { id:'annual', label:'Annual landfilled waste: 2.0 × 10⁶ × 4,500 × 0.60 = 5.4 × 10⁹ kg/year (1 pt)' },
+      { id:'capacity', label:'Years remaining: 2.5 × 10¹⁰ / 5.4 × 10⁹ ≈ 4.6 years (1 pt)' },
+      { id:'strategies', label:'Two specific, plausible waste-reduction strategies (composting, recycling, source reduction, waste-to-energy) (1 pt)' },
+      { id:'extension', label:'Quantitative estimate of how each strategy extends landfill life (1 pt)' },
+    ] },
+];
+
+// ========== SPEED ROUND (25) ==========
+const SPEED_QUESTIONS = [
+  { q:'Doubling time = 70 / ?', options:['Population','Growth rate %','Carrying capacity','Birth rate'], correct:1 },
+  { q:'10% rule applies to:', options:['Air pollution','Energy transfer between trophic levels','Water cycling','GHG emissions'], correct:1 },
+  { q:'Cuyahoga River fire led to:', options:['NEPA','Clean Water Act','ESA','Montreal Protocol'], correct:1 },
+  { q:'CFCs damage:', options:['Ozone layer','Ground-level O₃','Soil pH','Forests'], correct:0 },
+  { q:'BOD high = water has:', options:['High oxygen','Low oxygen','Neutral pH','High salinity'], correct:1 },
+  { q:'Keystone species are:', options:['Most abundant','Disproportionately impactful','Always predators','Always plants'], correct:1 },
+  { q:'Bald eagle recovery driven by:', options:['Captive breeding','DDT ban + ESA','Habitat purchase','Hunting bans'], correct:1 },
+  { q:'TFR replacement level ≈', options:['1.0','2.1','3.0','4.5'], correct:1 },
+  { q:'Cap-and-trade was used for:', options:['CO₂','SO₂ in 1990 CAA','Lead','Mercury'], correct:1 },
+  { q:'Eutrophication is caused by:', options:['Heat','Excess N and P','Salt','Acid rain'], correct:1 },
+  { q:'Primary succession starts on:', options:['Soil','Bare rock','Forests','Grasslands'], correct:1 },
+  { q:'Love Canal led to:', options:['CWA','CERCLA','ESA','RCRA'], correct:1 },
+  { q:'Ozone hole over:', options:['Arctic','Antarctic','Equator','Sahara'], correct:1 },
+  { q:'Highest capacity factor:', options:['Solar','Wind','Nuclear','Coal'], correct:2 },
+  { q:'Biomagnification increases:', options:['In one body','Up the food chain','In water','In soil'], correct:1 },
+  { q:'Photochemical smog needs:', options:['Cold + dark','NOₓ + VOCs + sunlight','Coal + fog','Salt + wind'], correct:1 },
+  { q:'NEPA requires:', options:['Permits','EIS for federal actions','Cleanup','Carbon trading'], correct:1 },
+  { q:'Tragedy of the commons applies to:', options:['Private property','Shared resources','Government land','Forests only'], correct:1 },
+  { q:'Aral Sea shrank due to:', options:['Climate','Irrigation diversions','Earthquake','Asteroid'], correct:1 },
+  { q:'Stratospheric ozone:', options:['Pollutant','Protective UV shield','Greenhouse gas','Acid rain cause'], correct:1 },
+  { q:'Demographic transition stage 4:', options:['High BR + DR','Falling DR','Falling BR','Low BR + DR'], correct:3 },
+  { q:'Montreal Protocol target:', options:['CO₂','CFCs','Mercury','POPs'], correct:1 },
+  { q:'r-strategist example:', options:['Elephant','Insect','Whale','Eagle'], correct:1 },
+  { q:'Watershed = ?', options:['Lake','Land draining to water body','River length','Wetland'], correct:1 },
+  { q:'Dust Bowl caused by:', options:['Volcano','Plowing + drought','Pesticides','Forest fires'], correct:1 },
+];
+
+// ========== STORAGE ==========
+const safeGet = (key, fallback) => { try { const v = localStorage.getItem(key); if (v == null) return fallback; return JSON.parse(v); } catch { return fallback; } };
+const safeSet = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+
+const COLORS = { cream:'#f5efe1', ocean:'#1a3b4a', clay:'#b54a2c', gold:'#c89d4f', moss:'#6b7d3e' };
+const BADGE_LABELS = { firstSpeed:'Field Ready', combo10:'10x Combo', perfectSpeed:'Naturalist', finalPass:'Exam Passed', finalAce:'Ecologist', frqDone:'Investigation Logged' };
+
+// ========== APP ==========
+function App() {
+  const [view, setView] = useState('home');
+  const [studySub, setStudySub] = useState('cases');
+  const [drillSub, setDrillSub] = useState('speed');
+  const [progress, setProgress] = useState({ cases:{}, laws:{}, concepts:{} });
+  const [stats, setStats] = useState({ speedBest:0, comboBest:0, bossBest:0, bossAttempts:0, xp:0, badges:{} });
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    setProgress(safeGet('apenv:progress', { cases:{}, laws:{}, concepts:{} }));
+    setStats(safeGet('apenv:stats', { speedBest:0, comboBest:0, bossBest:0, bossAttempts:0, xp:0, badges:{} }));
+    setLoaded(true);
+  }, []);
+
+  const updateProgress = (kind, id, status) => {
+    const next = { ...progress, [kind]: { ...progress[kind], [id]: status } };
+    setProgress(next); safeSet('apenv:progress', next);
+  };
+  const updateStats = (patch, badgeKey) => {
+    const newStats = { ...stats, ...patch };
+    if (badgeKey) newStats.badges = { ...stats.badges, [badgeKey]: true };
+    setStats(newStats); safeSet('apenv:stats', newStats);
+  };
+  const addXP = (amt, badgeKey) => updateStats({ xp: (stats.xp || 0) + amt }, badgeKey);
+
+  return (
+    <div className="min-h-screen w-full"
+      style={{ backgroundColor:COLORS.cream,
+        backgroundImage:`radial-gradient(circle at 20% 10%, rgba(200,157,79,0.10), transparent 40%), radial-gradient(circle at 90% 90%, rgba(107,125,62,0.08), transparent 40%)`,
+        fontFamily:"'Inter', system-ui, sans-serif", color:COLORS.ocean }}>
+      <Header view={view} setView={setView} stats={stats} />
+      <main className="max-w-6xl mx-auto px-4 sm:px-8 pb-24">
+        {!loaded ? (
+          <div className="py-32 text-center" style={{ fontFamily:"'Fraunces', serif" }}>
+            <div className="text-2xl italic">Opening the field notebook…</div>
+          </div>
+        ) : (
+          <>
+            {view === 'home' && <Home stats={stats} progress={progress} setView={setView} setStudySub={setStudySub} setDrillSub={setDrillSub} />}
+            {view === 'study' && <StudyHub sub={studySub} setSub={setStudySub} progress={progress} updateProgress={updateProgress} addXP={addXP} />}
+            {view === 'drill' && <DrillHub sub={drillSub} setSub={setDrillSub} stats={stats} updateStats={updateStats} addXP={addXP} />}
+            {view === 'boss' && <BossMode stats={stats} updateStats={updateStats} addXP={addXP} />}
+          </>
+        )}
+      </main>
+      <footer className="text-center py-8 text-xs opacity-60" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+        AP Environmental Science — Study Tool
+      </footer>
+    </div>
+  );
+}
+
+function Header({ view, setView, stats }) {
+  const tabs = [
+    { id:'home', label:'Home', icon:HomeIcon },
+    { id:'study', label:'Study', icon:BookOpen },
+    { id:'drill', label:'Drill', icon:Swords },
+    { id:'boss', label:'Final Exam', icon:Crown },
+  ];
+  return (
+    <header className="border-b-2 sticky top-0 z-20" style={{ borderColor:COLORS.ocean, backgroundColor:'#f5efe1ee', backdropFilter:'blur(8px)' }}>
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 pt-4 pb-2.5">
+        <div className="flex items-baseline justify-between flex-wrap gap-3">
+          <div>
+            <div className="text-2xl sm:text-4xl leading-none tracking-tight"
+                 style={{ fontFamily:"'Fraunces', serif", fontWeight:900, color:COLORS.ocean, letterSpacing:'-0.02em' }}>
+              The Field Notebook
+            </div>
+            <div className="mt-1 text-[10px] uppercase tracking-[0.2em]"
+                 style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>
+              AP Environmental Science · Hard Mode
+            </div>
+          </div>
+          <div className="flex gap-3 items-center text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+            <div className="flex items-center gap-1.5 px-2.5 py-1 border" style={{ borderColor:COLORS.gold, color:COLORS.ocean }}>
+              <Sparkles size={12} style={{ color:COLORS.gold }} />
+              <span style={{ fontWeight:700 }}>{stats.xp || 0}</span> XP
+            </div>
+          </div>
+        </div>
+        <nav className="mt-4 flex gap-1 sm:gap-2 overflow-x-auto -mx-1 px-1">
+          {tabs.map(t => {
+            const Icn = t.icon;
+            const active = view === t.id;
+            return (
+              <button key={t.id} onClick={() => setView(t.id)}
+                className="flex items-center gap-2 px-3 sm:px-4 py-2 text-sm transition-all whitespace-nowrap"
+                style={{
+                  fontFamily:"'Fraunces', serif", fontWeight:600, letterSpacing:'0.02em',
+                  color:active ? '#fff8e8' : COLORS.ocean,
+                  backgroundColor:active ? COLORS.ocean : 'transparent',
+                  border:`1.5px solid ${active ? COLORS.ocean : 'transparent'}`,
+                  borderRadius:2,
+                }}>
+                <Icn size={15} />
+                {t.label}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+function Home({ stats, progress, setView, setStudySub, setDrillSub }) {
+  const masteredCount = (obj) => Object.values(obj || {}).filter(v => v === 'mastered').length;
+  const totalMastered = masteredCount(progress.cases) + masteredCount(progress.laws) + masteredCount(progress.concepts);
+  const totalItems = CASES.length + LAWS.length + CONCEPTS.length;
+  const pct = Math.round((totalMastered / totalItems) * 100);
+  const level = Math.floor((stats.xp || 0) / 100) + 1;
+  const xpInLevel = (stats.xp || 0) % 100;
+  const badges = stats.badges || {};
+  const hasBadges = Object.keys(badges).length > 0;
+  const drills = [
+    { id:'speed', title:'Speed Round', sub:'15s · 3 lives · combos', icon:Zap, color:COLORS.clay },
+    { id:'casematch', title:'Case Match', sub:'Scenario → case study', icon:Mountain, color:COLORS.ocean },
+    { id:'field', title:'Field Application', sub:'Real-world MCQ + math', icon:Target, color:COLORS.ocean },
+    { id:'frq', title:'FRQ Practice', sub:'Q1 design · Q2 analyze · Q3 calc', icon:PenLine, color:COLORS.ocean },
+  ];
+  return (
+    <div className="pt-8">
+      <section className="grid md:grid-cols-5 gap-5 items-end pb-8 border-b" style={{ borderColor:COLORS.ocean + '33' }}>
+        <div className="md:col-span-3">
+          <div className="text-xs uppercase tracking-[0.25em] mb-2" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>
+            Welcome back
+          </div>
+          <h1 className="leading-[0.95]" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, fontSize:'clamp(2rem, 5.5vw, 3.6rem)', color:COLORS.ocean, letterSpacing:'-0.03em' }}>
+            Read the data. Earn your <em style={{ color:COLORS.clay }}>5</em>.
+          </h1>
+          <p className="mt-3 text-base max-w-xl" style={{ fontFamily:"'Fraunces', serif", lineHeight:1.5 }}>
+            Case studies, environmental laws, all 9 units of concepts. Calculations, scenarios, FRQ practice with rubrics.
+          </p>
+        </div>
+        <div className="md:col-span-2 grid gap-3">
+          <div className="border-2 p-5" style={{ borderColor:COLORS.ocean, backgroundColor:'#fff8e8' }}>
+            <div className="flex items-baseline justify-between mb-1">
+              <div className="text-xs uppercase tracking-[0.2em]" style={{ fontFamily:"'JetBrains Mono', monospace" }}>Level</div>
+              <div className="text-3xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.clay }}>{level}</div>
+            </div>
+            <div className="h-2 w-full" style={{ backgroundColor:COLORS.ocean + '20' }}>
+              <div className="h-full transition-all duration-700" style={{ width:xpInLevel + '%', backgroundColor:COLORS.gold }} />
+            </div>
+            <div className="mt-1.5 text-[10px] flex justify-between" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+              <span>{xpInLevel}/100 XP to next level</span>
+              <span>Total: {stats.xp || 0}</span>
+            </div>
+          </div>
+          <div className="border-2 p-5" style={{ borderColor:COLORS.ocean + '60' }}>
+            <div className="flex items-baseline justify-between">
+              <div className="text-xs uppercase tracking-[0.2em]" style={{ fontFamily:"'JetBrains Mono', monospace" }}>Mastery</div>
+              <div className="text-2xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.ocean }}>{pct}%</div>
+            </div>
+            <div className="mt-1 text-[11px] opacity-70" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+              {totalMastered} / {totalItems} items mastered
+            </div>
+          </div>
+        </div>
+      </section>
+      <section className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
+        <Stat label="Speed Best" value={stats.speedBest || 0} icon={Zap} color={COLORS.clay} />
+        <Stat label="Top Combo" value={stats.comboBest || 0} icon={Flame} color={COLORS.gold} />
+        <Stat label="Final Best" value={(stats.bossBest || 0) + (stats.bossBest ? '%' : '')} icon={Crown} color={COLORS.ocean} />
+        <Stat label="Final Tries" value={stats.bossAttempts || 0} icon={Target} color={COLORS.ocean} />
+      </section>
+      <section className="grid md:grid-cols-2 gap-4 mt-8">
+        <button onClick={() => { setStudySub('cases'); setView('study'); }}
+          className="text-left p-7 transition-all hover:-translate-y-1"
+          style={{ backgroundColor:'#fdfaf0', border:`2px solid ${COLORS.ocean}` }}>
+          <div className="flex items-center gap-3 text-xs uppercase tracking-[0.2em]" style={{ fontFamily:"'JetBrains Mono', monospace", color:COLORS.clay }}>
+            <BookOpen size={14} /> Study
+          </div>
+          <div className="mt-3 text-3xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.ocean }}>
+            Cases. Laws. Concepts.
+          </div>
+          <p className="mt-2 text-sm opacity-80" style={{ fontFamily:"'Fraunces', serif" }}>
+            15 environmental case studies, 9 major laws and treaties, ~55 key concepts across all 9 AP units.
+          </p>
+        </button>
+        <button onClick={() => { setDrillSub('speed'); setView('drill'); }}
+          className="text-left p-7 transition-all hover:-translate-y-1"
+          style={{ backgroundColor:COLORS.ocean, color:'#fff8e8' }}>
+          <div className="flex items-center gap-3 text-xs uppercase tracking-[0.2em]" style={{ fontFamily:"'JetBrains Mono', monospace", color:COLORS.gold }}>
+            <Swords size={14} /> Drill
+          </div>
+          <div className="mt-3 text-3xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:700 }}>
+            Speed. Match. Apply. FRQ.
+          </div>
+          <p className="mt-2 text-sm opacity-80" style={{ fontFamily:"'Fraunces', serif" }}>
+            Game modes that test you the way the exam will.
+          </p>
+        </button>
+      </section>
+      <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+        {drills.map(d => {
+          const Icn = d.icon;
+          return (
+            <button key={d.id} onClick={() => { setDrillSub(d.id); setView('drill'); }}
+              className="text-left p-5 border transition-all hover:-translate-y-0.5"
+              style={{ borderColor:COLORS.ocean + '40', backgroundColor:'#fdfaf0' }}>
+              <Icn size={22} style={{ color:d.color }} />
+              <div className="mt-3 text-lg" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.ocean }}>{d.title}</div>
+              <div className="text-[11px] mt-1 opacity-70" style={{ fontFamily:"'JetBrains Mono', monospace" }}>{d.sub}</div>
+            </button>
+          );
+        })}
+      </section>
+      <section className="mt-6">
+        <button onClick={() => setView('boss')}
+          className="w-full text-left p-7 transition-all hover:-translate-y-1 relative overflow-hidden"
+          style={{ backgroundColor:COLORS.clay, color:'#fff8e8' }}>
+          <div className="flex items-center gap-3 text-xs uppercase tracking-[0.2em]" style={{ fontFamily:"'JetBrains Mono', monospace", color:COLORS.gold }}>
+            <Crown size={14} /> Final Boss
+          </div>
+          <div className="mt-2 text-4xl sm:text-5xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, letterSpacing:'-0.02em' }}>
+            The Final Exam.
+          </div>
+          <p className="mt-2 text-sm opacity-90 max-w-xl" style={{ fontFamily:"'Fraunces', serif" }}>
+            20 mixed questions. No skips. 8-minute timer. Prove your science.
+          </p>
+          <div className="mt-3 text-xs opacity-80" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+            Best: {stats.bossBest ? stats.bossBest + '%' : '—'} · Attempts: {stats.bossAttempts || 0}
+          </div>
+        </button>
+      </section>
+      {hasBadges && (
+        <section className="mt-8">
+          <div className="text-xs uppercase tracking-[0.25em] mb-3" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>
+            Achievements
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {Object.keys(badges).map(b => (
+              <div key={b} className="px-3 py-1.5 border-2 text-xs" style={{ borderColor:COLORS.gold, color:COLORS.ocean, fontFamily:"'JetBrains Mono', monospace", backgroundColor:'#fff8e8' }}>
+                <Trophy size={11} className="inline mr-1.5" style={{ color:COLORS.gold }} />
+                {BADGE_LABELS[b] || b}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value, icon:Icn, color }) {
+  return (
+    <div className="border p-3" style={{ borderColor:COLORS.ocean + '30', backgroundColor:'#fdfaf0' }}>
+      <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.15em]" style={{ fontFamily:"'JetBrains Mono', monospace", opacity:0.7 }}>
+        <Icn size={12} style={{ color }} />
+        {label}
+      </div>
+      <div className="text-2xl mt-1" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color }}>{value}</div>
+    </div>
+  );
+}
+
+function StudyHub({ sub, setSub, progress, updateProgress, addXP }) {
+  const subs = [
+    { id:'cases', label:'Case Studies', icon:Mountain },
+    { id:'laws', label:'Laws & Treaties', icon:FileText },
+    { id:'concepts', label:'Concepts', icon:Leaf },
+  ];
+  return (
+    <div className="pt-6">
+      <SubNav items={subs} active={sub} onChange={setSub} />
+      {sub === 'cases' && (
+        <Flashcards items={CASES} kind="cases" progress={progress.cases}
+          onUpdate={(id, status) => { updateProgress('cases', id, status); if (status === 'mastered') addXP(2); }}
+          renderFront={(c) => <CaseFront c={c} />} renderBack={(c) => <CaseBack c={c} />} />
+      )}
+      {sub === 'laws' && (
+        <Flashcards items={LAWS} kind="laws" progress={progress.laws}
+          onUpdate={(id, status) => { updateProgress('laws', id, status); if (status === 'mastered') addXP(2); }}
+          renderFront={(l) => <LawFront l={l} />} renderBack={(l) => <LawBack l={l} />} />
+      )}
+      {sub === 'concepts' && (
+        <ConceptsView progress={progress.concepts} onUpdate={(id, status) => { updateProgress('concepts', id, status); if (status === 'mastered') addXP(1); }} />
+      )}
+    </div>
+  );
+}
+
+function SubNav({ items, active, onChange }) {
+  return (
+    <div className="flex gap-2 mb-6 overflow-x-auto -mx-1 px-1">
+      {items.map(s => {
+        const Icn = s.icon;
+        const isActive = active === s.id;
+        return (
+          <button key={s.id} onClick={() => onChange(s.id)}
+            className="flex items-center gap-2 px-4 py-2 text-sm transition-all whitespace-nowrap"
+            style={{
+              fontFamily:"'Fraunces', serif", fontWeight:600,
+              border:`1.5px solid ${isActive ? COLORS.ocean : COLORS.ocean + '30'}`,
+              backgroundColor:isActive ? COLORS.ocean : 'transparent',
+              color:isActive ? '#fff8e8' : COLORS.ocean,
+            }}>
+            <Icn size={14} /> {s.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Flashcards({ items, kind, progress, onUpdate, renderFront, renderBack }) {
+  const [order, setOrder] = useState(() => items.map((_, i) => i));
+  const [idx, setIdx] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const visibleOrder = useMemo(() => {
+    return order.filter(i => {
+      const status = progress[items[i].id];
+      if (filter === 'review') return status === 'review';
+      if (filter === 'unseen') return !status;
+      return true;
+    });
+  }, [order, progress, filter, items]);
+  const safeIdx = Math.min(idx, Math.max(0, visibleOrder.length - 1));
+  const current = visibleOrder.length > 0 ? items[visibleOrder[safeIdx]] : null;
+  const next = () => { setFlipped(false); setTimeout(() => setIdx(i => (i + 1) % Math.max(visibleOrder.length, 1)), 100); };
+  const prev = () => { setFlipped(false); setTimeout(() => setIdx(i => (i - 1 + visibleOrder.length) % Math.max(visibleOrder.length, 1)), 100); };
+  const shuffle = () => { setOrder([...order].sort(() => Math.random() - 0.5)); setIdx(0); setFlipped(false); };
+  const mark = (status) => { if (!current) return; onUpdate(current.id, status); next(); };
+  const status = current ? progress[current.id] : null;
+  return (
+    <div>
+      <div className="flex flex-wrap gap-3 items-center justify-between mb-5">
+        <h2 className="text-2xl sm:text-3xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.ocean, letterSpacing:'-0.02em' }}>
+          {kind === 'cases' ? 'Case Studies.' : 'Laws & Treaties.'}
+        </h2>
+        <div className="flex gap-2 items-center text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+          {['all', 'review', 'unseen'].map(f => (
+            <button key={f} onClick={() => { setFilter(f); setIdx(0); }}
+              className="px-3 py-1.5 border uppercase tracking-wider"
+              style={{
+                borderColor:filter === f ? COLORS.ocean : COLORS.ocean + '40',
+                backgroundColor:filter === f ? COLORS.ocean : 'transparent',
+                color:filter === f ? '#fff8e8' : COLORS.ocean,
+              }}>{f}</button>
+          ))}
+          <button onClick={shuffle} className="p-2 border" style={{ borderColor:COLORS.ocean + '40', color:COLORS.ocean }}>
+            <Shuffle size={14} />
+          </button>
+        </div>
+      </div>
+      {visibleOrder.length === 0 ? (
+        <div className="border-2 border-dashed p-16 text-center" style={{ borderColor:COLORS.ocean + '40' }}>
+          <p style={{ fontFamily:"'Fraunces', serif", fontSize:'1.25rem', color:COLORS.ocean }} className="italic">
+            Nothing here — try a different filter.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="relative" style={{ perspective:'1600px' }}>
+            <div onClick={() => setFlipped(f => !f)}
+              className="cursor-pointer min-h-[460px] transition-transform duration-500"
+              style={{ transformStyle:'preserve-3d', transform:flipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}>
+              <div className="absolute inset-0 p-6 sm:p-9 border-2 flex flex-col"
+                style={{ backfaceVisibility:'hidden', borderColor:COLORS.ocean, backgroundColor:'#fdfaf0', boxShadow:'6px 6px 0 ' + COLORS.ocean }}>
+                {renderFront(current)}
+                <div className="mt-auto pt-5 flex items-center justify-between text-xs" style={{ fontFamily:"'JetBrains Mono', monospace", color:COLORS.ocean + 'aa' }}>
+                  <span className="flex items-center gap-1.5"><Eye size={12} /> Tap to reveal</span>
+                  <span>{safeIdx + 1} / {visibleOrder.length}</span>
+                </div>
+              </div>
+              <div className="absolute inset-0 p-6 sm:p-9 border-2 overflow-y-auto"
+                style={{ backfaceVisibility:'hidden', transform:'rotateY(180deg)', borderColor:COLORS.clay, backgroundColor:'#fff8e8', boxShadow:'6px 6px 0 ' + COLORS.clay }}>
+                {renderBack(current)}
+                <div className="mt-5 pt-3 border-t flex items-center justify-between text-xs" style={{ borderColor:COLORS.clay + '40', fontFamily:"'JetBrains Mono', monospace", color:COLORS.clay }}>
+                  <span className="flex items-center gap-1.5"><EyeOff size={12} /> Tap to flip back</span>
+                  <span>{safeIdx + 1} / {visibleOrder.length}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-3 items-center justify-between">
+            <div className="flex gap-2">
+              <button onClick={prev} className="p-3 border-2" style={{ borderColor:COLORS.ocean, color:COLORS.ocean }}>
+                <ChevronLeft size={18} />
+              </button>
+              <button onClick={next} className="p-3 border-2" style={{ borderColor:COLORS.ocean, color:COLORS.ocean }}>
+                <ChevronRight size={18} />
+              </button>
+            </div>
+            <div className="text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+              {status === 'mastered' && <span style={{ color:COLORS.clay }}>● Mastered</span>}
+              {status === 'review' && <span style={{ color:COLORS.gold }}>● Needs review</span>}
+              {!status && <span style={{ opacity:0.6 }}>● Unseen</span>}
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => mark('review')}
+                className="flex items-center gap-2 px-4 py-3 border-2 text-sm"
+                style={{ borderColor:COLORS.gold, color:COLORS.ocean, fontFamily:"'Fraunces', serif", fontWeight:600 }}>
+                <RotateCcw size={15} /> Review again
+              </button>
+              <button onClick={() => mark('mastered')}
+                className="flex items-center gap-2 px-4 py-3 text-sm"
+                style={{ backgroundColor:COLORS.ocean, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:600 }}>
+                <Check size={15} /> Got it
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function CaseFront({ c }) {
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-baseline gap-3 text-xs flex-wrap" style={{ fontFamily:"'JetBrains Mono', monospace", color:COLORS.ocean + '99' }}>
+        <span style={{ color:COLORS.clay }}>{c.year}</span><span>·</span><span>{c.location}</span>
+      </div>
+      <div className="mt-3 text-3xl sm:text-4xl leading-tight" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.ocean, letterSpacing:'-0.02em' }}>
+        {c.name}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {c.units.map(u => (
+          <span key={u} className="text-[10px] px-2 py-0.5 border" style={{ fontFamily:"'JetBrains Mono', monospace", borderColor:COLORS.gold, color:COLORS.ocean }}>
+            U{u} · {UNIT_NAMES[u]}
+          </span>
+        ))}
+      </div>
+      <div className="mt-auto pt-6 italic text-sm sm:text-base" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean + 'cc' }}>
+        Recall the facts, the impact, and the lesson.
+      </div>
+    </div>
+  );
+}
+
+function CaseBack({ c }) {
+  return (
+    <div>
+      <div className="text-xl sm:text-2xl mb-3" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.ocean }}>
+        {c.name} <span className="opacity-50 text-sm" style={{ fontFamily:"'JetBrains Mono', monospace" }}>({c.year})</span>
+      </div>
+      <Section label="Facts" body={c.facts} />
+      <Section label="Impact" body={c.impact} />
+      <Section label="Lesson" body={c.lesson} accent />
+    </div>
+  );
+}
+
+function LawFront({ l }) {
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-baseline gap-3 text-xs" style={{ fontFamily:"'JetBrains Mono', monospace", color:COLORS.ocean + '99' }}>
+        <span style={{ color:COLORS.clay }}>{l.year}</span><span>·</span><span style={{ color:COLORS.gold }}>{l.scope}</span>
+      </div>
+      <div className="mt-3 text-3xl sm:text-4xl leading-tight" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.ocean, letterSpacing:'-0.02em' }}>
+        {l.name}
+      </div>
+      <div className="mt-1 text-base italic" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean + 'cc' }}>
+        {l.fullName}
+      </div>
+      <div className="mt-auto pt-6 italic text-sm sm:text-base" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean + 'cc' }}>
+        State the purpose, key features, and significance.
+      </div>
+    </div>
+  );
+}
+
+function LawBack({ l }) {
+  return (
+    <div>
+      <div className="text-xl sm:text-2xl mb-3" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.ocean }}>
+        {l.name} <span className="opacity-50 text-sm" style={{ fontFamily:"'JetBrains Mono', monospace" }}>({l.year})</span>
+      </div>
+      <Section label="Summary" body={l.summary} />
+      <ListSection label="Key Features" items={l.keyIdeas} />
+      <Section label="Significance" body={l.significance} accent />
+    </div>
+  );
+}
+
+function Section({ label, body, accent }) {
+  return (
+    <div className="mb-3">
+      <div className="text-[10px] uppercase tracking-[0.2em] mb-1" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>{label}</div>
+      <p className="text-sm leading-relaxed" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean, fontWeight:accent ? 600 : 400 }}>
+        {body}
+      </p>
+    </div>
+  );
+}
+
+function ListSection({ label, items }) {
+  return (
+    <div className="mb-3">
+      <div className="text-[10px] uppercase tracking-[0.2em] mb-1.5" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>{label}</div>
+      <ul className="space-y-1 text-sm" style={{ fontFamily:"'Fraunces', serif" }}>
+        {items.map((k, i) => (
+          <li key={i} className="flex gap-2">
+            <span style={{ color:COLORS.clay }}>§</span><span>{k}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ConceptsView({ progress, onUpdate }) {
+  const [activeUnit, setActiveUnit] = useState(1);
+  const unitConcepts = CONCEPTS.filter(c => c.unit === activeUnit);
+  return (
+    <div>
+      <h2 className="text-2xl sm:text-3xl mb-5" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.ocean, letterSpacing:'-0.02em' }}>
+        Concepts by Unit.
+      </h2>
+      <div className="flex flex-wrap gap-2 mb-5">
+        {[1,2,3,4,5,6,7,8,9].map(u => (
+          <button key={u} onClick={() => setActiveUnit(u)}
+            className="px-3 py-1.5 text-xs sm:text-sm border-2 transition-all"
+            style={{
+              fontFamily:"'Fraunces', serif", fontWeight:600,
+              borderColor:activeUnit === u ? COLORS.ocean : COLORS.ocean + '30',
+              backgroundColor:activeUnit === u ? COLORS.ocean : 'transparent',
+              color:activeUnit === u ? '#fff8e8' : COLORS.ocean,
+            }}>
+            <span className="text-[10px] opacity-70 mr-1.5" style={{ fontFamily:"'JetBrains Mono', monospace" }}>U{u}</span>
+            {UNIT_NAMES[u]}
+          </button>
+        ))}
+      </div>
+      <div className="grid sm:grid-cols-2 gap-3">
+        {unitConcepts.map((t) => {
+          const id = `u${t.unit}-${t.term}`;
+          const status = progress[id];
+          return (
+            <div key={id} className="p-4 border transition-all"
+              style={{ borderColor:status === 'mastered' ? COLORS.clay : COLORS.ocean + '40', backgroundColor:status === 'mastered' ? '#fff8e8' : '#fdfaf0' }}>
+              <div className="flex justify-between items-start gap-3">
+                <div className="text-base leading-snug" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.ocean }}>{t.term}</div>
+                <button onClick={() => onUpdate(id, status === 'mastered' ? null : 'mastered')}
+                  className="shrink-0 p-1.5 border"
+                  style={{
+                    borderColor:status === 'mastered' ? COLORS.clay : COLORS.ocean + '40',
+                    backgroundColor:status === 'mastered' ? COLORS.clay : 'transparent',
+                    color:status === 'mastered' ? '#fff8e8' : COLORS.ocean,
+                  }}>
+                  <Check size={12} />
+                </button>
+              </div>
+              <p className="mt-1.5 text-sm leading-relaxed" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean + 'dd' }}>{t.def}</p>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DrillHub({ sub, setSub, stats, updateStats, addXP }) {
+  const subs = [
+    { id:'speed', label:'Speed', icon:Zap },
+    { id:'casematch', label:'Case Match', icon:Mountain },
+    { id:'field', label:'Field', icon:Target },
+    { id:'frq', label:'FRQ', icon:PenLine },
+  ];
+  return (
+    <div className="pt-6">
+      <SubNav items={subs} active={sub} onChange={setSub} />
+      {sub === 'speed' && <SpeedRound stats={stats} updateStats={updateStats} addXP={addXP} />}
+      {sub === 'casematch' && <CaseMatchGame addXP={addXP} />}
+      {sub === 'field' && <FieldGame addXP={addXP} />}
+      {sub === 'frq' && <FRQPractice addXP={addXP} />}
+    </div>
+  );
+}
+
+function SpeedRound({ stats, updateStats, addXP }) {
+  const [phase, setPhase] = useState('intro');
+  const [questions, setQuestions] = useState([]);
+  const [idx, setIdx] = useState(0);
+  const [lives, setLives] = useState(3);
+  const [score, setScore] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [topCombo, setTopCombo] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(15);
+  const [selected, setSelected] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+  const timerRef = useRef(null);
+  const start = () => {
+    setQuestions([...SPEED_QUESTIONS].sort(() => Math.random() - 0.5));
+    setIdx(0); setLives(3); setScore(0); setCombo(0); setTopCombo(0);
+    setTimeLeft(15); setSelected(null); setFeedback(null);
+    setPhase('playing');
+  };
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setTimeLeft(t => { if (t <= 0.1) return 0; return +(t - 0.1).toFixed(1); });
+    }, 100);
+    return () => clearInterval(timerRef.current);
+  }, [phase, idx]);
+  useEffect(() => {
+    if (phase === 'playing' && timeLeft <= 0 && selected === null) handleAnswer(-1);
+  }, [timeLeft]);
+  const handleAnswer = (i) => {
+    if (selected !== null || phase !== 'playing') return;
+    const q = questions[idx];
+    const isRight = i === q.correct;
+    setSelected(i);
+    setFeedback(isRight ? 'right' : 'wrong');
+    if (isRight) {
+      const newCombo = combo + 1;
+      const mult = 1 + Math.floor(newCombo / 3) * 0.5;
+      const points = Math.round(10 * mult * (timeLeft / 15 + 0.5));
+      setCombo(newCombo);
+      setTopCombo(c => Math.max(c, newCombo));
+      setScore(s => s + points);
+    } else {
+      setCombo(0);
+      setLives(l => l - 1);
+    }
+    setTimeout(() => {
+      const newLives = isRight ? lives : lives - 1;
+      const isLastQ = idx + 1 >= questions.length;
+      if (newLives <= 0 || isLastQ) {
+        finish(isRight ? score + Math.round(10 * (1 + Math.floor((combo + 1) / 3) * 0.5) * (timeLeft / 15 + 0.5)) : score, Math.max(topCombo, isRight ? combo + 1 : combo));
+      } else {
+        setIdx(i => i + 1); setSelected(null); setFeedback(null); setTimeLeft(15);
+      }
+    }, 800);
+  };
+  const finish = (finalScore, finalCombo) => {
+    setPhase('over');
+    const patch = {};
+    if (finalScore > (stats.speedBest || 0)) patch.speedBest = finalScore;
+    if (finalCombo > (stats.comboBest || 0)) patch.comboBest = finalCombo;
+    let badge = null;
+    if (!stats.badges?.firstSpeed) badge = 'firstSpeed';
+    else if (finalCombo >= 10 && !stats.badges?.combo10) badge = 'combo10';
+    else if (lives === 3 && finalScore > 0 && !stats.badges?.perfectSpeed) badge = 'perfectSpeed';
+    updateStats(patch, badge);
+    addXP(Math.floor(finalScore / 10));
+  };
+  if (phase === 'intro') {
+    return (
+      <div className="text-center py-12">
+        <Zap size={56} className="mx-auto mb-3" style={{ color:COLORS.clay }} />
+        <h2 className="text-4xl sm:text-5xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.ocean, letterSpacing:'-0.03em' }}>
+          Speed Round
+        </h2>
+        <p className="mt-3 max-w-md mx-auto" style={{ fontFamily:"'Fraunces', serif", fontSize:'1.05rem' }}>
+          25 quick questions. <strong>15 seconds each.</strong> 3 lives. Build combos.
+        </p>
+        <div className="mt-6 grid grid-cols-3 gap-3 max-w-md mx-auto text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+          <div className="border p-3" style={{ borderColor:COLORS.ocean + '40' }}>
+            <div className="opacity-60">Best Score</div>
+            <div className="text-xl mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.clay }}>{stats.speedBest || 0}</div>
+          </div>
+          <div className="border p-3" style={{ borderColor:COLORS.ocean + '40' }}>
+            <div className="opacity-60">Top Combo</div>
+            <div className="text-xl mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.gold }}>{stats.comboBest || 0}x</div>
+          </div>
+          <div className="border p-3" style={{ borderColor:COLORS.ocean + '40' }}>
+            <div className="opacity-60">Mult/3</div>
+            <div className="text-xl mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.ocean }}>+0.5x</div>
+          </div>
+        </div>
+        <button onClick={start}
+          className="mt-8 px-7 py-3.5 inline-flex items-center gap-2 transition-transform hover:scale-105"
+          style={{ backgroundColor:COLORS.clay, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:700, fontSize:'1.05rem' }}>
+          <Zap size={18} /> Start Round
+        </button>
+      </div>
+    );
+  }
+  if (phase === 'over') {
+    return (
+      <div className="text-center py-12">
+        <div className="text-xs uppercase tracking-[0.25em]" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>
+          {lives <= 0 ? 'Eliminated' : 'Run Complete'}
+        </div>
+        {lives <= 0 && <Skull size={48} className="mx-auto mt-3" style={{ color:COLORS.clay }} />}
+        <div className="text-7xl sm:text-8xl mt-4" style={{ fontFamily:"'Fraunces', serif", fontWeight:900, color:COLORS.ocean, letterSpacing:'-0.04em' }}>
+          {score}
+        </div>
+        <div className="mt-1 text-sm opacity-70" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+          Top combo: {topCombo}x
+        </div>
+        {score > (stats.speedBest || 0) && (
+          <div className="mt-3 inline-block px-3 py-1.5 text-xs" style={{ backgroundColor:COLORS.gold, color:COLORS.ocean, fontFamily:"'JetBrains Mono', monospace", fontWeight:700 }}>
+            ★ NEW HIGH SCORE
+          </div>
+        )}
+        <div className="mt-2 text-sm" style={{ fontFamily:"'Fraunces', serif", color:COLORS.clay }}>
+          +{Math.floor(score / 10)} XP
+        </div>
+        <button onClick={start}
+          className="mt-8 px-6 py-3 inline-flex items-center gap-2"
+          style={{ backgroundColor:COLORS.ocean, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:600 }}>
+          <RotateCcw size={16} /> Play Again
+        </button>
+      </div>
+    );
+  }
+  const q = questions[idx];
+  const mult = 1 + Math.floor(combo / 3) * 0.5;
+  const lowTime = timeLeft <= 5;
+  return (
+    <div className="max-w-2xl mx-auto">
+      <div className="grid grid-cols-3 gap-2 mb-4 text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+        <div className="border-2 p-2.5" style={{ borderColor:COLORS.ocean }}>
+          <div className="opacity-60 text-[10px] uppercase">Lives</div>
+          <div className="flex gap-1 mt-1">
+            {[0,1,2].map(i => <Heart key={i} size={16} fill={i < lives ? COLORS.clay : 'none'} style={{ color:COLORS.clay }} />)}
+          </div>
+        </div>
+        <div className="border-2 p-2.5" style={{ borderColor:combo >= 3 ? COLORS.gold : COLORS.ocean + '40' }}>
+          <div className="opacity-60 text-[10px] uppercase">Combo</div>
+          <div className="text-xl mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:combo >= 3 ? COLORS.gold : COLORS.ocean }}>
+            {combo}x {combo >= 3 && <span className="text-[10px]" style={{ color:COLORS.clay }}>·{mult}x</span>}
+          </div>
+        </div>
+        <div className="border-2 p-2.5" style={{ borderColor:COLORS.ocean }}>
+          <div className="opacity-60 text-[10px] uppercase">Score</div>
+          <div className="text-xl mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.ocean }}>{score}</div>
+        </div>
+      </div>
+      <div className="h-2 mb-4 relative overflow-hidden" style={{ backgroundColor:COLORS.ocean + '20' }}>
+        <div className="h-full transition-all" style={{ width:(timeLeft / 15 * 100) + '%', backgroundColor:lowTime ? COLORS.clay : COLORS.gold }} />
+      </div>
+      <div className="border-2 p-6 sm:p-8 transition-all"
+        style={{
+          borderColor:feedback === 'right' ? COLORS.ocean : feedback === 'wrong' ? COLORS.clay : COLORS.ocean,
+          backgroundColor:feedback === 'right' ? '#e8f0e0' : feedback === 'wrong' ? '#fff0ec' : '#fdfaf0',
+          boxShadow:'5px 5px 0 ' + (feedback === 'wrong' ? COLORS.clay : COLORS.ocean),
+        }}>
+        <div className="flex items-baseline justify-between text-xs mb-3" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+          <span style={{ color:COLORS.clay }}>QUESTION {idx + 1} / {questions.length}</span>
+          <span style={{ color:lowTime ? COLORS.clay : COLORS.ocean + 'aa', fontWeight:700 }}>{timeLeft.toFixed(1)}s</span>
+        </div>
+        <p className="text-xl sm:text-2xl leading-snug" style={{ fontFamily:"'Fraunces', serif", fontWeight:600, color:COLORS.ocean }}>
+          {q.q}
+        </p>
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {q.options.map((opt, i) => {
+            let bg = '#fff8e8', border = COLORS.ocean + '40', color = COLORS.ocean;
+            const isSelected = selected === i;
+            const isCorrect = i === q.correct;
+            if (selected !== null && isCorrect) { border = COLORS.ocean; bg = '#d8e6c8'; }
+            else if (selected !== null && isSelected && !isCorrect) { border = COLORS.clay; bg = '#fdd6d0'; color = COLORS.clay; }
+            return (
+              <button key={i} onClick={() => handleAnswer(i)} disabled={selected !== null}
+                className="text-left p-3 border-2 transition-all flex gap-3 items-start text-sm"
+                style={{ borderColor:border, backgroundColor:bg, color, fontFamily:"'Fraunces', serif", cursor:selected !== null ? 'default' : 'pointer' }}>
+                <span className="text-xs mt-0.5 opacity-60" style={{ fontFamily:"'JetBrains Mono', monospace" }}>{String.fromCharCode(65 + i)}</span>
+                <span className="flex-1">{opt}</span>
+                {selected !== null && isCorrect && <Check size={16} />}
+                {selected !== null && isSelected && !isCorrect && <XIcon size={16} />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CaseMatchGame({ addXP }) {
+  const [questions] = useState(() => [...COMPARISONS].sort(() => Math.random() - 0.5).slice(0, 8));
+  const [idx, setIdx] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [score, setScore] = useState(0);
+  const [done, setDone] = useState(false);
+  const q = questions[idx];
+  const caseLookup = (id) => CASES.find(c => c.id === id);
+  const submit = (id) => { if (selected !== null) return; setSelected(id); if (id === q.correct) setScore(s => s + 1); };
+  const advance = () => {
+    if (idx + 1 >= questions.length) { setDone(true); addXP(score * 5); }
+    else { setIdx(idx + 1); setSelected(null); }
+  };
+  if (done) {
+    const pct = Math.round(score / questions.length * 100);
+    return (
+      <div className="text-center py-12">
+        <Mountain size={48} className="mx-auto mb-3" style={{ color:COLORS.ocean }} />
+        <div className="text-7xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:900, color:COLORS.ocean }}>
+          {score}<span className="text-3xl opacity-50">/{questions.length}</span>
+        </div>
+        <div className="mt-1 text-2xl italic" style={{ fontFamily:"'Fraunces', serif", color:COLORS.clay }}>
+          {pct >= 87 ? 'Field-ready scientist.' : pct >= 62 ? 'Solid pattern recognition.' : 'Back to the case files.'}
+        </div>
+        <div className="mt-2 text-sm" style={{ fontFamily:"'Fraunces', serif", color:COLORS.clay }}>+{score * 5} XP</div>
+        <button onClick={() => window.location.reload()}
+          className="mt-6 px-5 py-2.5 inline-flex items-center gap-2"
+          style={{ backgroundColor:COLORS.ocean, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:600 }}>
+          <RotateCcw size={16} /> New Round
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="max-w-3xl mx-auto">
+      <div className="flex justify-between items-baseline mb-4">
+        <div>
+          <div className="text-xs uppercase tracking-[0.25em]" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>
+            Case Match · {idx + 1} / {questions.length}
+          </div>
+          <h2 className="text-2xl sm:text-3xl mt-1" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.ocean, letterSpacing:'-0.02em' }}>
+            Which case study fits?
+          </h2>
+        </div>
+        <div className="text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>Score: {score}</div>
+      </div>
+      <div className="border-l-4 p-5 mb-5" style={{ borderColor:COLORS.gold, backgroundColor:'#fff8e8' }}>
+        <div className="text-[10px] uppercase tracking-[0.2em] mb-2" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>Scenario</div>
+        <p className="text-base sm:text-lg leading-relaxed" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean }}>
+          {q.scenario}
+        </p>
+      </div>
+      <div className="grid sm:grid-cols-2 gap-3">
+        {q.options.map(id => {
+          const c = caseLookup(id);
+          const isSelected = selected === id;
+          const isCorrect = q.correct === id;
+          let border = COLORS.ocean + '40', bg = '#fdfaf0';
+          if (selected && isCorrect) { border = COLORS.ocean; bg = '#d8e6c8'; }
+          else if (selected && isSelected && !isCorrect) { border = COLORS.clay; bg = '#fdd6d0'; }
+          return (
+            <button key={id} onClick={() => submit(id)} disabled={selected !== null}
+              className="text-left p-4 border-2 transition-all"
+              style={{ borderColor:border, backgroundColor:bg, cursor:selected !== null ? 'default' : 'pointer' }}>
+              <div className="text-base" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.ocean }}>
+                {c.name}
+              </div>
+              <div className="text-[11px] mt-0.5 opacity-60" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+                {c.year} · {c.location}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      {selected && (
+        <>
+          <div className="mt-5 p-5 border-l-4" style={{ borderColor:selected === q.correct ? COLORS.ocean : COLORS.clay, backgroundColor:'#fff0ec55' }}>
+            <div className="text-[10px] uppercase tracking-[0.2em] mb-1.5" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>
+              {selected === q.correct ? 'Correct' : 'Best match: ' + caseLookup(q.correct).name}
+            </div>
+            <p className="text-sm leading-relaxed" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean }}>
+              {q.explain}
+            </p>
+          </div>
+          <div className="mt-5 flex justify-end">
+            <button onClick={advance}
+              className="px-6 py-3 flex items-center gap-2"
+              style={{ backgroundColor:COLORS.ocean, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:600 }}>
+              {idx + 1 >= questions.length ? 'See Results' : 'Next'} <ArrowRight size={16} />
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function FieldGame({ addXP }) {
+  const [questions] = useState(() => [...APPLICATIONS].sort(() => Math.random() - 0.5).slice(0, 8));
+  const [idx, setIdx] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [score, setScore] = useState(0);
+  const [done, setDone] = useState(false);
+  const q = questions[idx];
+  const submit = (i) => { if (selected !== null) return; setSelected(i); if (i === q.correct) setScore(s => s + 1); };
+  const advance = () => {
+    if (idx + 1 >= questions.length) { setDone(true); addXP(score * 5); }
+    else { setIdx(idx + 1); setSelected(null); }
+  };
+  if (done) {
+    const pct = Math.round(score / questions.length * 100);
+    return (
+      <div className="text-center py-12">
+        <Target size={48} className="mx-auto mb-3" style={{ color:COLORS.ocean }} />
+        <div className="text-7xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:900, color:COLORS.ocean }}>
+          {score}<span className="text-3xl opacity-50">/{questions.length}</span>
+        </div>
+        <div className="mt-1 text-2xl italic" style={{ fontFamily:"'Fraunces', serif", color:COLORS.clay }}>
+          {pct >= 87 ? 'Sharp field reasoning.' : pct >= 62 ? 'Solid analysis.' : 'Slow it down. Re-read.'}
+        </div>
+        <div className="mt-2 text-sm" style={{ fontFamily:"'Fraunces', serif", color:COLORS.clay }}>+{score * 5} XP</div>
+        <button onClick={() => window.location.reload()}
+          className="mt-6 px-5 py-2.5 inline-flex items-center gap-2"
+          style={{ backgroundColor:COLORS.ocean, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:600 }}>
+          <RotateCcw size={16} /> New Round
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="max-w-3xl mx-auto">
+      <div className="flex justify-between items-baseline mb-4">
+        <div>
+          <div className="text-xs uppercase tracking-[0.25em]" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>
+            Field Application · {idx + 1} / {questions.length}
+          </div>
+          <h2 className="text-2xl sm:text-3xl mt-1" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.ocean, letterSpacing:'-0.02em' }}>
+            Apply the science.
+          </h2>
+        </div>
+        <div className="text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>Score: {score}</div>
+      </div>
+      <div className="border-2 p-5 mb-5" style={{ borderColor:COLORS.ocean, backgroundColor:'#fdfaf0' }}>
+        <div className="text-[10px] uppercase tracking-[0.2em] mb-2" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>Scenario</div>
+        <p className="text-base leading-relaxed" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean }}>
+          {q.scenario}
+        </p>
+        <div className="mt-4 pt-4 border-t" style={{ borderColor:COLORS.ocean + '30' }}>
+          <p className="text-base sm:text-lg leading-snug" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.ocean }}>
+            {q.q}
+          </p>
+        </div>
+      </div>
+      <div className="space-y-2.5">
+        {q.options.map((opt, i) => {
+          let border = COLORS.ocean + '40', bg = '#fff8e8', color = COLORS.ocean;
+          const isSelected = selected === i;
+          const isCorrect = i === q.correct;
+          if (selected !== null && isCorrect) { border = COLORS.ocean; bg = '#d8e6c8'; }
+          else if (selected !== null && isSelected && !isCorrect) { border = COLORS.clay; bg = '#fdd6d0'; color = COLORS.clay; }
+          return (
+            <button key={i} onClick={() => submit(i)} disabled={selected !== null}
+              className="w-full text-left p-3.5 border-2 transition-all flex gap-3 items-start"
+              style={{ borderColor:border, backgroundColor:bg, color, cursor:selected !== null ? 'default' : 'pointer' }}>
+              <span className="text-xs mt-0.5 opacity-60" style={{ fontFamily:"'JetBrains Mono', monospace" }}>{String.fromCharCode(65 + i)}</span>
+              <span className="flex-1 text-sm" style={{ fontFamily:"'Fraunces', serif" }}>{opt}</span>
+              {selected !== null && isCorrect && <Check size={16} />}
+              {selected !== null && isSelected && !isCorrect && <XIcon size={16} />}
+            </button>
+          );
+        })}
+      </div>
+      {selected !== null && (
+        <>
+          <div className="mt-5 p-4 border-l-4" style={{ borderColor:COLORS.clay, backgroundColor:'#fff0ec55' }}>
+            <div className="text-[10px] uppercase tracking-[0.2em] mb-1" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>Explanation</div>
+            <p className="text-sm leading-relaxed" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean }}>{q.explain}</p>
+          </div>
+          <div className="mt-5 flex justify-end">
+            <button onClick={advance}
+              className="px-6 py-3 flex items-center gap-2"
+              style={{ backgroundColor:COLORS.ocean, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:600 }}>
+              {idx + 1 >= questions.length ? 'See Results' : 'Next'} <ArrowRight size={16} />
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function FRQPractice({ addXP }) {
+  const [promptIdx, setPromptIdx] = useState(0);
+  const [text, setText] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const [scored, setScored] = useState({});
+  const [showRubric, setShowRubric] = useState(false);
+  const prompt = FRQ_PROMPTS[promptIdx];
+  const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
+  const totalPoints = Object.values(scored).filter(Boolean).length;
+  const maxPoints = prompt.rubric.length;
+  const submit = () => { setSubmitted(true); setShowRubric(true); window.scrollTo({ top:0, behavior:'smooth' }); };
+  const grade = (id, val) => {
+    const next = { ...scored, [id]: val };
+    setScored(next);
+    if (Object.keys(next).length === maxPoints) addXP(Object.values(next).filter(Boolean).length * 3);
+  };
+  const reset = () => {
+    setPromptIdx((promptIdx + 1) % FRQ_PROMPTS.length);
+    setText(''); setSubmitted(false); setScored({}); setShowRubric(false);
+  };
+  return (
+    <div className="max-w-3xl mx-auto">
+      <div className="flex justify-between items-baseline mb-4">
+        <div>
+          <div className="text-xs uppercase tracking-[0.25em]" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>
+            FRQ Practice
+          </div>
+          <h2 className="text-2xl sm:text-3xl mt-1" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.ocean, letterSpacing:'-0.02em' }}>
+            {prompt.title}
+          </h2>
+        </div>
+        <button onClick={reset} className="text-xs px-3 py-1.5 border" style={{ borderColor:COLORS.ocean + '40', fontFamily:"'JetBrains Mono', monospace", color:COLORS.ocean }}>
+          Next Prompt
+        </button>
+      </div>
+      <div className="border-2 p-5 mb-4" style={{ borderColor:COLORS.ocean, backgroundColor:'#fdfaf0' }}>
+        <div className="text-[10px] uppercase tracking-[0.2em] mb-2" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>Prompt</div>
+        <p className="text-base leading-relaxed mb-3" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean, fontWeight:600 }}>
+          {prompt.prompt}
+        </p>
+        <p className="text-sm mt-3 italic opacity-80" style={{ fontFamily:"'Fraunces', serif" }}>
+          {prompt.instructions}
+        </p>
+      </div>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} disabled={submitted}
+        placeholder="Show your work. For Q3, include calculations with units. For Q1, label your variables. For Q2, propose specific solutions."
+        className="w-full p-4 border-2 outline-none resize-y min-h-[280px]"
+        style={{ borderColor:submitted ? COLORS.ocean + '40' : COLORS.ocean, backgroundColor:'#fff8e8', fontFamily:"'Fraunces', serif", fontSize:'1rem', lineHeight:1.6, color:COLORS.ocean }} />
+      <div className="flex justify-between items-center mt-2 text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+        <span className="opacity-60">{wordCount} words {wordCount < 200 && !submitted && '· aim for 250+'}</span>
+        {!submitted ? (
+          <button onClick={submit} disabled={wordCount < 50}
+            className="px-5 py-2.5 disabled:opacity-40"
+            style={{ backgroundColor:COLORS.clay, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:600 }}>
+            Submit for self-grading
+          </button>
+        ) : (
+          <span style={{ color:COLORS.clay, fontWeight:700 }}>Submitted · Grade yourself below</span>
+        )}
+      </div>
+      {showRubric && (
+        <div className="mt-6 border-2 p-5" style={{ borderColor:COLORS.gold, backgroundColor:'#fff8e8' }}>
+          <div className="flex justify-between items-baseline mb-4">
+            <div>
+              <div className="text-[10px] uppercase tracking-[0.2em]" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>Self-Grade Rubric</div>
+              <div className="text-xl mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.ocean }}>
+                Be honest with yourself.
+              </div>
+            </div>
+            <div className="text-3xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:800, color:COLORS.clay }}>
+              {totalPoints}<span className="text-base opacity-50">/{maxPoints}</span>
+            </div>
+          </div>
+          <div className="space-y-2.5">
+            {prompt.rubric.map(r => {
+              const v = scored[r.id];
+              return (
+                <div key={r.id} className="flex items-start gap-3 p-3 border" style={{ borderColor:v === true ? COLORS.ocean : v === false ? COLORS.clay : COLORS.ocean + '30', backgroundColor:'#fdfaf0' }}>
+                  <p className="flex-1 text-sm leading-snug" style={{ fontFamily:"'Fraunces', serif" }}>{r.label}</p>
+                  <div className="flex gap-1.5">
+                    <button onClick={() => grade(r.id, true)}
+                      className="p-1.5 border-2"
+                      style={{ borderColor:v === true ? COLORS.ocean : COLORS.ocean + '40', backgroundColor:v === true ? COLORS.ocean : 'transparent', color:v === true ? '#fff8e8' : COLORS.ocean }}>
+                      <Check size={14} />
+                    </button>
+                    <button onClick={() => grade(r.id, false)}
+                      className="p-1.5 border-2"
+                      style={{ borderColor:v === false ? COLORS.clay : COLORS.ocean + '40', backgroundColor:v === false ? COLORS.clay : 'transparent', color:v === false ? '#fff8e8' : COLORS.ocean }}>
+                      <XIcon size={14} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {Object.keys(scored).length === maxPoints && (
+            <div className="mt-4 p-3 text-center" style={{ backgroundColor:COLORS.ocean, color:'#fff8e8' }}>
+              <div className="text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+                +{totalPoints * 3} XP earned
+              </div>
+              <div className="text-base mt-1" style={{ fontFamily:"'Fraunces', serif" }}>
+                {totalPoints === maxPoints ? 'Perfect rubric — strong response.' :
+                 totalPoints >= 4 ? 'Solid attempt. Tighten the gaps next time.' :
+                 'Review the missing elements and try again.'}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BossMode({ stats, updateStats, addXP }) {
+  const [phase, setPhase] = useState('intro');
+  const [questions, setQuestions] = useState([]);
+  const [idx, setIdx] = useState(0);
+  const [answers, setAnswers] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [timeLeft, setTimeLeft] = useState(8 * 60);
+  const timerRef = useRef(null);
+  const buildExam = () => {
+    const mcq = [...HARD_QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 10).map(q => ({ kind:'mcq', ...q }));
+    const cm = [...COMPARISONS].sort(() => Math.random() - 0.5).slice(0, 5).map(q => ({
+      kind:'cm',
+      q:q.scenario + '\n\nWhich case study fits this best?',
+      options:q.options.map(id => CASES.find(c => c.id === id).name),
+      correct:q.options.indexOf(q.correct),
+      explain:q.explain,
+    }));
+    const fld = [...APPLICATIONS].sort(() => Math.random() - 0.5).slice(0, 5).map(q => ({
+      kind:'fld', q:q.scenario + '\n\n' + q.q, options:q.options, correct:q.correct, explain:q.explain,
+    }));
+    return [...mcq, ...cm, ...fld].sort(() => Math.random() - 0.5);
+  };
+  const start = () => {
+    setQuestions(buildExam());
+    setIdx(0); setAnswers([]); setSelected(null); setTimeLeft(8 * 60);
+    setPhase('playing');
+  };
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setTimeLeft(t => { if (t <= 1) { finish(answers); return 0; } return t - 1; });
+    }, 1000);
+    return () => clearInterval(timerRef.current);
+  }, [phase]);
+  const submitAnswer = (i) => { if (selected !== null) return; setSelected(i); };
+  const advance = () => {
+    const q = questions[idx];
+    const correct = selected === q.correct;
+    const next = [...answers, { idx, picked:selected, correct, q }];
+    setAnswers(next);
+    if (idx + 1 >= questions.length) finish(next);
+    else { setIdx(idx + 1); setSelected(null); }
+  };
+  const finish = (finalAnswers) => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    const correct = finalAnswers.filter(a => a.correct).length;
+    const score = Math.round(correct / questions.length * 100);
+    const patch = { bossAttempts: (stats.bossAttempts || 0) + 1, bossLast: score };
+    if (score > (stats.bossBest || 0)) patch.bossBest = score;
+    let badge = null;
+    if (score >= 70 && !stats.badges?.finalPass) badge = 'finalPass';
+    else if (score >= 90 && !stats.badges?.finalAce) badge = 'finalAce';
+    updateStats(patch, badge);
+    addXP(score);
+    setPhase('over');
+  };
+  if (phase === 'intro') {
+    return (
+      <div className="text-center py-12">
+        <Crown size={56} className="mx-auto mb-3" style={{ color:COLORS.clay }} />
+        <h2 className="text-4xl sm:text-6xl" style={{ fontFamily:"'Fraunces', serif", fontWeight:900, color:COLORS.ocean, letterSpacing:'-0.04em' }}>
+          The Final Exam
+        </h2>
+        <p className="mt-3 max-w-md mx-auto" style={{ fontFamily:"'Fraunces', serif", fontSize:'1.05rem' }}>
+          20 questions. 8-minute timer. Mixed format: hard MCQ, case match, scenario application. <strong>No skipping.</strong>
+        </p>
+        <div className="mt-6 grid grid-cols-2 gap-3 max-w-sm mx-auto text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+          <div className="border p-3" style={{ borderColor:COLORS.ocean + '40' }}>
+            <div className="opacity-60">Best Score</div>
+            <div className="text-2xl mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.clay }}>{stats.bossBest ? stats.bossBest + '%' : '—'}</div>
+          </div>
+          <div className="border p-3" style={{ borderColor:COLORS.ocean + '40' }}>
+            <div className="opacity-60">Attempts</div>
+            <div className="text-2xl mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:COLORS.ocean }}>{stats.bossAttempts || 0}</div>
+          </div>
+        </div>
+        <button onClick={start}
+          className="mt-8 px-7 py-3.5 inline-flex items-center gap-2 transition-transform hover:scale-105"
+          style={{ backgroundColor:COLORS.clay, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:700, fontSize:'1.05rem' }}>
+          <Crown size={18} /> Begin
+        </button>
+      </div>
+    );
+  }
+  if (phase === 'over') {
+    const correct = answers.filter(a => a.correct).length;
+    const score = Math.round(correct / questions.length * 100);
+    return (
+      <div className="py-8">
+        <div className="text-center mb-8">
+          <div className="text-xs uppercase tracking-[0.25em]" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>
+            Final Result
+          </div>
+          <div className="text-8xl sm:text-9xl mt-2" style={{ fontFamily:"'Fraunces', serif", fontWeight:900, color:COLORS.ocean, letterSpacing:'-0.05em' }}>
+            {score}<span style={{ color:COLORS.clay }}>%</span>
+          </div>
+          <div className="mt-1 text-2xl italic" style={{ fontFamily:"'Fraunces', serif", color:COLORS.clay }}>
+            {score >= 90 ? 'Ecologist.' : score >= 75 ? 'Likely 4 or 5.' : score >= 60 ? 'Solid 3 territory.' : 'More fieldwork needed.'}
+          </div>
+          <div className="text-sm mt-1 opacity-70" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+            {correct} / {questions.length} correct · +{score} XP
+          </div>
+          {score > (stats.bossBest || 0) && (
+            <div className="mt-3 inline-block px-3 py-1.5 text-xs" style={{ backgroundColor:COLORS.gold, color:COLORS.ocean, fontFamily:"'JetBrains Mono', monospace", fontWeight:700 }}>
+              ★ NEW HIGH SCORE
+            </div>
+          )}
+        </div>
+        <div className="max-w-3xl mx-auto space-y-3">
+          {answers.map((a, i) => (
+            <div key={i} className="p-4 border-l-4 text-sm"
+              style={{ borderColor:a.correct ? COLORS.ocean : COLORS.clay, backgroundColor:a.correct ? '#fdfaf0' : '#fff0ec' }}>
+              <div className="flex items-start gap-3">
+                <span className="text-xs mt-0.5" style={{ fontFamily:"'JetBrains Mono', monospace", color:a.correct ? COLORS.ocean : COLORS.clay }}>
+                  {a.correct ? '✓' : '✕'}
+                </span>
+                <div className="flex-1">
+                  <div style={{ fontFamily:"'Fraunces', serif", fontWeight:600, color:COLORS.ocean, whiteSpace:'pre-wrap' }}>{a.q.q}</div>
+                  {!a.correct && (
+                    <div className="mt-1.5 text-xs" style={{ fontFamily:"'Fraunces', serif" }}>
+                      <span style={{ color:COLORS.clay }}>Correct: </span>
+                      {a.q.options[a.q.correct]}
+                    </div>
+                  )}
+                  <div className="mt-1.5 italic text-xs opacity-80" style={{ fontFamily:"'Fraunces', serif" }}>{a.q.explain}</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="text-center mt-6">
+          <button onClick={start}
+            className="px-6 py-3 inline-flex items-center gap-2"
+            style={{ backgroundColor:COLORS.ocean, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:600 }}>
+            <RotateCcw size={16} /> Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+  const q = questions[idx];
+  const mins = Math.floor(timeLeft / 60);
+  const secs = timeLeft % 60;
+  const lowTime = timeLeft < 60;
+  const correctSoFar = answers.filter(a => a.correct).length;
+  return (
+    <div className="max-w-3xl mx-auto pt-2">
+      <div className="grid grid-cols-3 gap-2 mb-3 text-xs" style={{ fontFamily:"'JetBrains Mono', monospace" }}>
+        <div className="border-2 p-2.5" style={{ borderColor:COLORS.ocean }}>
+          <div className="opacity-60 text-[10px] uppercase">Question</div>
+          <div className="text-lg mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:700 }}>{idx + 1} / {questions.length}</div>
+        </div>
+        <div className="border-2 p-2.5" style={{ borderColor:lowTime ? COLORS.clay : COLORS.ocean }}>
+          <div className="opacity-60 text-[10px] uppercase">Time</div>
+          <div className="text-lg mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:700, color:lowTime ? COLORS.clay : COLORS.ocean }}>
+            {mins}:{secs.toString().padStart(2, '0')}
+          </div>
+        </div>
+        <div className="border-2 p-2.5" style={{ borderColor:COLORS.ocean }}>
+          <div className="opacity-60 text-[10px] uppercase">Correct</div>
+          <div className="text-lg mt-0.5" style={{ fontFamily:"'Fraunces', serif", fontWeight:700 }}>{correctSoFar}</div>
+        </div>
+      </div>
+      <div className="h-1 mb-4" style={{ backgroundColor:COLORS.ocean + '20' }}>
+        <div className="h-full transition-all" style={{ width:((idx) / questions.length * 100) + '%', backgroundColor:COLORS.clay }} />
+      </div>
+      <div className="border-2 p-5 sm:p-7" style={{ borderColor:COLORS.ocean, backgroundColor:'#fdfaf0', boxShadow:'5px 5px 0 ' + COLORS.ocean }}>
+        <div className="text-[10px] uppercase tracking-[0.2em] mb-3" style={{ color:COLORS.clay, fontFamily:"'JetBrains Mono', monospace" }}>
+          {q.kind === 'mcq' ? 'Multiple Choice' : q.kind === 'cm' ? 'Case Match' : 'Field Application'}
+        </div>
+        <p className="text-base sm:text-lg leading-relaxed whitespace-pre-wrap" style={{ fontFamily:"'Fraunces', serif", fontWeight:600, color:COLORS.ocean }}>
+          {q.q}
+        </p>
+        <div className="mt-5 space-y-2.5">
+          {q.options.map((opt, i) => {
+            let border = COLORS.ocean + '40', bg = '#fff8e8', color = COLORS.ocean;
+            const isSelected = selected === i;
+            const isCorrect = i === q.correct;
+            if (selected !== null && isCorrect) { border = COLORS.ocean; bg = '#d8e6c8'; }
+            else if (selected !== null && isSelected && !isCorrect) { border = COLORS.clay; bg = '#fdd6d0'; color = COLORS.clay; }
+            return (
+              <button key={i} onClick={() => submitAnswer(i)} disabled={selected !== null}
+                className="w-full text-left p-3.5 border-2 transition-all flex gap-3 items-start"
+                style={{ borderColor:border, backgroundColor:bg, color, cursor:selected !== null ? 'default' : 'pointer' }}>
+                <span className="text-xs mt-0.5 opacity-60" style={{ fontFamily:"'JetBrains Mono', monospace" }}>{String.fromCharCode(65 + i)}</span>
+                <span className="flex-1 text-sm" style={{ fontFamily:"'Fraunces', serif" }}>{opt}</span>
+                {selected !== null && isCorrect && <Check size={16} />}
+                {selected !== null && isSelected && !isCorrect && <XIcon size={16} />}
+              </button>
+            );
+          })}
+        </div>
+        {selected !== null && (
+          <div className="mt-4 p-3 border-l-4" style={{ borderColor:COLORS.clay, backgroundColor:'#fff0ec55' }}>
+            <p className="text-xs leading-relaxed" style={{ fontFamily:"'Fraunces', serif", color:COLORS.ocean }}>{q.explain}</p>
+          </div>
+        )}
+      </div>
+      <div className="mt-4 flex justify-end">
+        <button onClick={advance} disabled={selected === null}
+          className="px-6 py-3 flex items-center gap-2 disabled:opacity-40"
+          style={{ backgroundColor:COLORS.ocean, color:'#fff8e8', fontFamily:"'Fraunces', serif", fontWeight:600, cursor:selected === null ? 'not-allowed' : 'pointer' }}>
+          {idx + 1 >= questions.length ? 'Finish' : 'Next'} <ArrowRight size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
